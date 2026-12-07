@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>BTC-AI PRO 4.0</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111a;--panel:#121c29;--line:#2b3a4c;--text:#eef4fc;--muted:#a6b7cb;--accent:#ffcc72;--up:#69e5b0;--down:#ff8b9b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}main{width:min(1160px,100% - 28px);margin:auto;padding:30px 0}header,.toolbar,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,40px);letter-spacing:-.04em}h1 span{color:var(--accent)}h2{font-size:19px}.muted,small,dt,footer{color:var(--muted)}.quotes,.lower,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px;min-width:0}.quote strong{display:block;font-size:clamp(26px,5vw,42px);line-height:1.25;margin:6px 0;font-variant-numeric:tabular-nums}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--accent)}button{border:1px solid var(--line);background:#182637;color:var(--text);padding:8px 12px;min-height:44px;border-radius:8px;cursor:pointer;font:inherit}button[aria-pressed=true]{background:var(--accent);color:#222016;border-color:var(--accent);font-weight:700}button:disabled{opacity:.6;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.group{display:flex;gap:6px;flex-wrap:wrap}.toolbar{margin:14px 0}.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:12px 0 0}dl div{padding:9px 0;border-top:1px solid var(--line)}dd{margin:2px 0 0;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}canvas{width:100%;height:clamp(240px,40vw,400px);display:block;background:#0d1520;border-radius:8px}#inspect{min-height:23px;margin-top:7px;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}summary{cursor:pointer;margin:8px 0}details p,p.note{margin:7px 0}footer a{color:var(--accent)}@media(max-width:620px){.lower{grid-template-columns:1fr}.quotes{gap:7px}.quote{padding:10px}.quote strong{font-size:clamp(18px,5.1vw,27px)}.quote small{font-size:12px}.panel:not(.quote){padding:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>BTC-AI PRO <span>4.0</span></h1><p class="muted">BTC/USDT · 币安公开行情</p></div>
+  <button id="refresh" type="button">立即刷新</button>
+</header>
+<noscript><p class="warn">此页面需要启用 JavaScript 才能加载行情。</p></noscript>
+<div class="quotes">
+  <section class="panel quote" aria-label="现货行情"><small>BTC/USDT 现货</small><strong id="spot-price">—</strong><p id="spot-move">24 小时涨跌 —</p><small id="spot-status">正在连接…</small></section>
+  <section class="panel quote" aria-label="永续行情"><small>BTCUSDT U 本位永续</small><strong id="future-price">—</strong><p id="future-move">24 小时涨跌 —</p><small id="future-status">正在连接…</small></section>
+</div>
+<section class="panel" aria-labelledby="chart-title">
+  <div class="section-head"><h2 id="chart-title">K 线与成交量</h2><small id="chart-status" aria-live="polite">等待数据…</small></div>
+  <div class="toolbar">
+    <div id="markets" class="group" role="group" aria-label="分析市场">
+      <button type="button" data-market="spot" aria-pressed="true">现货</button>
+      <button type="button" data-market="future" aria-pressed="false">永续</button>
+    </div>
+    <div id="periods" class="group" role="group" aria-label="K 线周期"></div>
+  </div>
+  <canvas id="chart" tabindex="0" aria-label="最近 72 根 K 线和成交量。用左右方向键查看每根 K 线。" aria-describedby="inspect"></canvas>
+  <p id="inspect" class="muted">等待 K 线数据…</p>
+  <dl class="stats" id="indicators"></dl>
+</section>
+<div class="lower">
+  <section class="panel"><h2>多周期趋势</h2>
+    <table><thead><tr><th scope="col">周期</th><th scope="col">分数</th><th scope="col">倾向 / 状态</th></tr></thead><tbody id="signals"></tbody></table>
+    <p class="muted">只使用已收盘 K 线。分数范围 −4 至 +4，衡量规则一致性。</p>
+    <details><summary>评分与指标口径</summary><p>收盘价相对 EMA20、MACD 柱（12, 26, 9）、RSI14 高于 55 或低于 45、近 20 根主动买卖差分别计 +1、0 或 −1。RSI 使用 Wilder 平滑。EMA 从第一根收盘价初始化，分析预热至少 60 根。</p><p>主动买卖差为 2 × 主动买入成交额 − 总成交额，单位 USDT。布林带采用 20 根收盘价的均值 ± 2 倍总体标准差。参考支撑和压力分别是近 30 根的最低与最高价。</p></details>
+  </section>
+  <section class="panel"><h2>历史方向回测</h2><dl class="stats" id="backtest"></dl><p id="sample" class="muted note">等待历史数据…</p>
+    <details open><summary>回测方法</summary><p>使用所选市场和周期最近最多 500 根连续已收盘 K 线。预热 60 根后，按当时可见的收盘数据计算评分。绝对值达到 3 时，按下一根开盘价到收盘价的方向计分。平盘单列，并计入命中率分母。跳过尚无完整下一根的信号。</p><p>买入持有收益和成交收益均未建模。开盘价只是观察起点，手续费、滑点、资金费率与实际成交条件均未纳入。样本内历史命中率可能随市场环境改变。分数与命中率都不代表未来概率或投资建议。</p></details>
+  </section>
+</div>
+<section class="panel"><h2>市场风险监控</h2><p id="risk" class="muted note">等待行情…</p><dl class="stats" id="metrics"></dl></section>
+<section class="panel"><h2>连接与数据状态</h2><p id="system" class="note muted">正在启动…</p><p id="spot-detail"></p><p id="future-detail"></p><p id="history-detail"></p><p id="metrics-detail"></p></section>
+<footer>时间按设备时区显示。K 线周期按 UTC 对齐。<a href="https://developers.binance.com/en/docs/products/spot/rest-api">现货 API</a> · <a href="https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market">永续行情流</a></footer>
+</main>
+<script>
+"use strict";
+
+const PERIODS = {"5m":5,"15m":15,"30m":30,"1h":60,"4h":240,"1d":1440};
+const MARKETS = {
+  spot:{label:"现货", rest:["https://data-api.binance.vision","https://api.binance.com"], prefix:"/api/v3", ws:"wss://data-stream.binance.vision/stream?streams="},
+  future:{label:"永续", rest:["https://fapi.binance.com"], prefix:"/fapi/v1", ws:"wss://fstream.binance.com/market/stream?streams="}
+};
+const SYMBOL = "BTCUSDT", LIMIT = 500, WARMUP = 60;
+const QUOTE_STALE = 45000, HISTORY_POLL = 60000, REST_POLL = 15000;
+const $ = id => document.getElementById(id);
+const put = (id,value) => { if ($(id).textContent !== value) $(id).textContent = value; };
+const fmt = (value,digits=2) => Number.isFinite(value) ? value.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
+const pct = (value,digits=2) => Number.isFinite(value) ? fmt(value,digits)+"%" : "—";
+const clock = time => time ? new Date(time).toLocaleTimeString("zh-CN",{hour12:false}) : "—";
+const date = time => new Date(time).toLocaleString("zh-CN",{hour12:false});
+const last = values => values.at(-1);
+const elapsed = (now,then,limit) => now-then >= limit;
+
+function numeric(value) {
+  return typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+}
+
+function candle(row,interval,snapshot) {
+  if (!Array.isArray(row) || row.length < 11) return null;
+  const [t,o,h,l,c,v,end,q,,,buy] = row.map(numeric);
+  if (![t,o,h,l,c,v,end,q,buy].every(Number.isFinite) ||
+      !Number.isSafeInteger(t) || t <= 0 || t % interval !== 0 || end !== t+interval-1 ||
+      l <= 0 || l > Math.min(o,c) || h < Math.max(o,c) || v < 0 || q < 0 || buy < 0 ||
+      buy > q+0.000001 || t > snapshot) return null;
+  return {t,o,h,l,c,v,end,q,buy,closed:end < snapshot};
+}
+
+function mergeBars(current,incoming,limit) {
+  const merged = new Map(current.map(bar => [bar.t,bar]));
+  for (const bar of incoming) {
+    const old = merged.get(bar.t);
+    if (!old || (bar.closed && !old.closed) || (bar.closed === old.closed && bar.stamp >= old.stamp)) {
+      merged.set(bar.t,bar);
+    }
+  }
+  return [...merged.values()].sort((a,b) => a.t-b.t).slice(-limit);
+}
+
+function closedTail(bars,interval) {
+  const closed = bars.filter(bar => bar.closed);
+  let start = closed.length-1;
+  while (start > 0 && closed[start].t-closed[start-1].t === interval) start--;
+  return closed.slice(Math.max(0,start));
+}
+
+function analyze(bars) {
+  const points = [];
+  let ema20,ema12,ema26,signal,gain=0,loss=0;
+  for (let i=0;i<bars.length;i++) {
+    const bar = bars[i], c = bar.c;
+    ema20 = i ? ema20+(c-ema20)*2/21 : c;
+    ema12 = i ? ema12+(c-ema12)*2/13 : c;
+    ema26 = i ? ema26+(c-ema26)*2/27 : c;
+    const macd = ema12-ema26;
+    signal = i ? signal+(macd-signal)*2/10 : macd;
+    if (i) {
+      const delta = c-bars[i-1].c;
+      const up = Math.max(0,delta), down = Math.max(0,-delta);
+      gain = i<=14 ? gain+up/14 : (gain*13+up)/14;
+      loss = i<=14 ? loss+down/14 : (loss*13+down)/14;
+    }
+    if (i+1 < WARMUP) { points.push(null); continue; }
+    const rsi = loss ? 100-100/(1+gain/loss) : gain ? 100 : 50;
+    const histogram = macd-signal;
+    const recent = bars.slice(i-19,i+1);
+    const average = recent.reduce((sum,item)=>sum+item.c,0)/20;
+    const deviation = Math.sqrt(recent.reduce((sum,item)=>sum+(item.c-average)**2,0)/20);
+    const flow = recent.reduce((sum,item)=>sum+2*item.buy-item.q,0);
+    const levels = bars.slice(i-29,i+1);
+    const score = Math.sign(c-ema20)+Math.sign(histogram)+(rsi>55 ? 1 : rsi<45 ? -1 : 0)+Math.sign(flow);
+    points.push({ema20,rsi,histogram,flow,score,upper:average+2*deviation,lower:average-2*deviation,
+      support:Math.min(...levels.map(item=>item.l)),resistance:Math.max(...levels.map(item=>item.h))});
+  }
+  return points;
+}
+
+function backtest(bars,points,interval) {
+  const result = {eligible:0,hits:0,misses:0,ties:0,long:0,short:0};
+  for (let i=WARMUP-1;i<bars.length-1;i++) {
+    const next = bars[i+1], score = points[i]?.score;
+    if (!bars[i].closed || !next.closed || next.t-bars[i].t !== interval || !Number.isFinite(score)) continue;
+    result.eligible++;
+    if (Math.abs(score)<3) continue;
+    result[score>0 ? "long" : "short"]++;
+    const move = Math.sign(next.c-next.o);
+    result[move===0 ? "ties" : move===Math.sign(score) ? "hits" : "misses"]++;
+  }
+  return result;
+}
+
+function readTicker(data,ws) {
+  if (!data || (ws ? data.s : data.symbol) !== SYMBOL) return null;
+  const values = (ws ? [data.c,data.P,data.h,data.l,data.q,data.E] :
+    [data.lastPrice,data.priceChangePercent,data.highPrice,data.lowPrice,data.quoteVolume,data.closeTime]).map(numeric);
+  const [price,change,high,low,volume,stamp] = values;
+  return values.every(Number.isFinite) && price>0 && low>0 && high>=low && volume>=0 && stamp>0 ?
+    {price,change,high,low,volume,stamp} : null;
+}
+
+function readMark(data,ws) {
+  if (!data || (ws ? data.s : data.symbol) !== SYMBOL) return null;
+  const [price,rate,next,stamp] = (ws ? [data.p,data.r,data.T,data.E] :
+    [data.markPrice,data.lastFundingRate,data.nextFundingTime,data.time]).map(numeric);
+  return [price,rate,next,stamp].every(Number.isFinite) && price>0 && next>=0 && stamp>0 ?
+    {price,rate,next,stamp} : null;
+}
+
+const state = Object.fromEntries(Object.keys(MARKETS).map(key => [key,{
+  series:Object.fromEntries(Object.keys(PERIODS).map(period=>[period,{bars:[],restAt:0,wsAt:0,error:"",version:0}])),
+  quote:null,mark:null,extras:{},socket:null,socketAt:0,retryAt:0,attempt:0,wsError:"",
+  restError:"",cooldown:0,pending:false,lastPoll:0,lastExtra:0,preferred:0
+}]));
+let market="spot", period="5m", cursorTime=null, drawQueued=false, paintTimer=0, needsPaint=false;
+const intervalOf = period => PERIODS[period]*60000;
+const errorText = error => error instanceof Error ? error.message : String(error);
+const fresh = (entry,now=Date.now()) => entry && !elapsed(now,entry.received,QUOTE_STALE);
+const freshWS = (state,entry,now=Date.now()) => state.socket && state.socketAt &&
+  entry?.source==="WS" && !elapsed(now,entry.received,12000);
+const isCurrent = (bar,now,interval) => bar && now>=bar.t && now<bar.end+2*interval;
+
+function retryAfter(value,now) {
+  if (!value) return 0;
+  const seconds=Number(value);
+  return Number.isFinite(seconds) ? Math.max(0,seconds*1000) : Math.max(0,(Date.parse(value)||0)-now);
+}
+
+async function request(key,path,query,parse) {
+  const config=MARKETS[key], s=state[key];
+  let failure;
+  for (let offset=0, first=s.preferred;offset<config.rest.length;offset++) {
+    if (Date.now()<s.cooldown) throw new Error("REST 冷却中");
+    const index=(first+offset)%config.rest.length;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),7000);
+    try {
+      const params=new URLSearchParams(query).toString();
+      const response=await fetch(config.rest[index]+path+(params ? "?"+params : ""),
+        {cache:"no-store",credentials:"omit",signal:controller.signal});
+      if (response.status===429 || response.status===418) {
+        const now=Date.now();
+        s.cooldown=Math.max(s.cooldown,now+Math.max(response.status===418 ? 300000 : 60000,retryAfter(response.headers.get("Retry-After"),now)));
+      }
+      if (!response.ok) throw new Error("HTTP "+response.status);
+      const value=parse(await response.json());
+      if (value===null) throw new Error("响应数据无效");
+      s.preferred=index;
+      return value;
+    } catch (error) {
+      failure=controller.signal.aborted ? new Error("REST 请求超时") :
+        error instanceof TypeError ? new Error("REST 无法访问（网络或跨域限制）") : error;
+      if (Date.now()<s.cooldown) break;
+    } finally { clearTimeout(timeout); }
+  }
+  throw failure;
+}
+
+function updateSnapshot(s,field,value,source,now=Date.now()) {
+  const old=s[field];
+  if (old && (old.stamp>value.stamp || (old.stamp===value.stamp && old.source==="WS" && source==="REST" && fresh(old,now)))) return false;
+  s[field]={...value,source,received:now};
+  return true;
+}
+
+function addBars(series,bars) {
+  const merged=mergeBars(series.bars,bars,LIMIT+1);
+  const previous=series.bars.filter(bar=>bar.closed);
+  const next=merged.filter(bar=>bar.closed);
+  if (previous.length!==next.length || next.some((bar,i)=>{
+    const old=previous[i];
+    return !old || ["t","o","h","l","c","q","buy"].some(field=>bar[field]!==old[field]);
+  })) series.version++;
+  series.bars=merged;
+}
+
+function streamURL(key,selected) {
+  const streams=["btcusdt@ticker"];
+  if (selected) streams.push("btcusdt@kline_"+selected);
+  if (key==="future") streams.push("btcusdt@markPrice@1s");
+  return MARKETS[key].ws+streams.join("/");
+}
+
+function handleStream(key,selected,raw,now) {
+  const s=state[key], message=raw?.data ?? raw;
+  if (!message || message.s!==SYMBOL || (key==="future" && message.st!=null && Number(message.st)!==1)) return false;
+  if (message.e==="24hrTicker") {
+    const quote=readTicker(message,true);
+    if (quote && quote.stamp<=now+120000 && quote.stamp>=now-QUOTE_STALE) {
+      updateSnapshot(s,"quote",quote,"WS",now);
+      return true;
+    }
+  }
+  if (key==="future" && message.e==="markPriceUpdate") {
+    const mark=readMark(message,true);
+    if (mark && mark.stamp<=now+120000 && mark.stamp>=now-QUOTE_STALE) {
+      updateSnapshot(s,"mark",mark,"WS",now);
+      return true;
+    }
+  }
+  if (selected && message.e==="kline" && message.k?.s===SYMBOL && message.k.i===selected) {
+    const k=message.k, stamp=numeric(message.E);
+    if (typeof k.x!=="boolean" || !Number.isFinite(stamp) || stamp>now+120000 || stamp<now-QUOTE_STALE) return false;
+    const bar=candle([k.t,k.o,k.h,k.l,k.c,k.v,k.T,k.q,0,k.V,k.Q],intervalOf(selected),stamp);
+    if (!bar) return false;
+    const series=s.series[selected];
+    addBars(series,[{...bar,closed:k.x,stamp}]);
+    series.wsAt=now;
+    return true;
+  }
+  return false;
+}
+
+function closeSocket(s) {
+  const socket=s.socket;
+  s.socket=null;
+  s.socketAt=0;
+  if (socket) {
+    clearTimeout(socket.handshake);
+    socket.ws.onopen=socket.ws.onmessage=socket.ws.onerror=socket.ws.onclose=null;
+    socket.ws.close();
+  }
+}
+
+function reconnectDelay(attempt,random=Math.random()) {
+  return Math.min(60000,1000*2**Math.min(attempt,6)*(1+random/2));
+}
+
+function disconnect(key,message) {
+  const s=state[key];
+  closeSocket(s);
+  s.wsError=message;
+  s.socketAt=0;
+  s.retryAt=Date.now()+reconnectDelay(s.attempt++);
+  s.lastPoll=0;
+  schedulePaint();
+}
+
+function connect(key) {
+  const s=state[key], selected=market===key ? period : null;
+  const now=Date.now();
+  if (s.socket || !navigator.onLine || now<s.retryAt) return;
+  let ws;
+  try { ws=new WebSocket(streamURL(key,selected)); }
+  catch { disconnect(key,"无法建立行情流"); return; }
+  const socket={ws,selected,started:now,first:0,handshake:0};
+  s.socket=socket;
+  s.socketAt=0;
+  socket.handshake=setTimeout(()=>{
+    if (s.socket===socket && !socket.first) disconnect(key,"等待行情流超时");
+  },12000);
+  ws.onmessage=event=>{
+    if (s.socket!==socket) return;
+    let payload;
+    try { payload=JSON.parse(event.data); } catch { return; }
+    const received=Date.now();
+    if (!handleStream(key,selected,payload,received)) return;
+    socket.first ||= received;
+    s.socketAt=received;
+    if (received-socket.first>=30000) s.attempt=0;
+    s.wsError="";
+    clearTimeout(socket.handshake);
+    schedulePaint();
+  };
+  ws.onerror=()=>{if (s.socket===socket) disconnect(key,"行情流连接错误");};
+  ws.onclose=event=>{if (s.socket===socket) disconnect(key,"行情流已关闭（"+event.code+"）");};
+}
+
+async function loadHistory(key,selected) {
+  const s=state[key], series=s.series[selected], duration=intervalOf(selected);
+  try {
+    // Sample exchange time before requesting candles so an in-flight candle cannot be promoted by a slow response.
+    const snapshot=await request(key,MARKETS[key].prefix+"/time",{},data=>{
+      const time=numeric(data?.serverTime);
+      return Number.isSafeInteger(time) && time>0 ? time : null;
+    });
+    const rows=await request(key,MARKETS[key].prefix+"/klines",
+      {symbol:SYMBOL,interval:selected,limit:LIMIT},data=>{
+        if (!Array.isArray(data) || !data.length) return null;
+        return data.map(row=>candle(row,duration,Infinity));
+      });
+    if (rows.some(row=>!row)) throw new Error("K 线数据格式异常");
+    const observed=rows.filter(row=>row.t<=snapshot);
+    if (!observed.length) throw new Error("K 线时间超出交易所快照");
+    addBars(series,observed.map(row=>({...row,closed:row.end<snapshot,stamp:snapshot})));
+    series.restAt=Date.now();
+    series.error="";
+  } catch (error) { series.error=errorText(error); }
+}
+
+async function pollQuote(key) {
+  const s=state[key], config=MARKETS[key], prefix=config.prefix;
+  try {
+    if (!freshWS(s,s.quote)) {
+      const value=await request(key,prefix+"/ticker/24hr",{symbol:SYMBOL},data=>readTicker(data,false));
+      if (Math.abs(Date.now()-value.stamp)>QUOTE_STALE) throw new Error("交易所行情时间过期或设备时钟偏差");
+      updateSnapshot(s,"quote",value,"REST");
+    }
+    s.restError="";
+  } catch (error) { s.restError=errorText(error); }
+
+  if (key==="future" && !freshWS(s,s.mark)) {
+    await loadExtra("mark",prefix+"/premiumIndex",{symbol:SYMBOL},data=>readMark(data,false),true);
+  }
+}
+
+async function loadExtra(field,path,query,parse,isMark=false) {
+  const s=state.future;
+  try {
+    const value=await request("future",path,query,parse);
+    if (isMark) {
+      if (Math.abs(Date.now()-value.stamp)>QUOTE_STALE) throw new Error("标记价格时间过期或设备时钟偏差");
+      updateSnapshot(s,field,value,"REST");
+    } else {
+      s.extras[field]={value,received:Date.now()};
+    }
+    if (s.extras[field]) s.extras[field].error="";
+  } catch (error) { s.extras[field]={...s.extras[field],error:errorText(error)}; }
+}
+
+async function cycle(key,force=false) {
+  const s=state[key], now=Date.now();
+  if (s.pending || !navigator.onLine || now<s.cooldown) return;
+  const selected=market===key ? period : null;
+  const periods=selected ? [selected,...Object.keys(PERIODS).filter(value=>value!==selected)] : [];
+  const due=periods.filter(p=>{
+    const series=s.series[p];
+    const continuous=closedTail(series.bars,intervalOf(p));
+    const gap=continuous.length<WARMUP || !isCurrent(last(continuous),now,intervalOf(p));
+    const fallback=p===selected && (gap || elapsed(now,series.wsAt,10000));
+    const cadence=fallback ? REST_POLL : HISTORY_POLL;
+    return force || elapsed(now,series.lastAttempt||0,cadence);
+  });
+  const quoteDue=force || elapsed(now,s.lastPoll,REST_POLL);
+  const extrasDue=key==="future" && (force || elapsed(now,s.lastExtra,HISTORY_POLL));
+  if (!quoteDue && !extrasDue && !due.length) return;
+  s.pending=true;
+  schedulePaint();
+  try {
+    const tasks=[];
+    if (quoteDue) {
+      s.lastPoll=now;
+      tasks.push(pollQuote(key));
+    }
+    if (extrasDue) {
+      s.lastExtra=now;
+      tasks.push(loadExtra("oi","/fapi/v1/openInterest",{symbol:SYMBOL},data=>{
+        const value=numeric(data?.openInterest);
+        return data?.symbol===SYMBOL && Number.isFinite(value) && value>=0 ? value : null;
+      }));
+      tasks.push(loadExtra("ratio","/futures/data/globalLongShortAccountRatio",{symbol:SYMBOL,period:"5m",limit:"1"},data=>{
+        const row=Array.isArray(data) ? last(data) : null, value=numeric(row?.longShortRatio);
+        return row?.symbol===SYMBOL && Number.isFinite(value) && value>=0 ? value : null;
+      }));
+    }
+    if (due.length) tasks.push((async ()=>{
+      for (const p of due) {
+        if (market!==key || Date.now()<s.cooldown || !navigator.onLine) break;
+        s.series[p].lastAttempt=Date.now();
+        await loadHistory(key,p);
+        schedulePaint();
+      }
+    })());
+    await Promise.allSettled(tasks);
+  } finally {
+    s.pending=false;
+    schedulePaint();
+  }
+}
+
+function tick(force=false) {
+  const now=Date.now();
+  for (const key of Object.keys(MARKETS)) {
+    const s=state[key];
+    if (s.socket && !navigator.onLine) closeSocket(s);
+    if (s.socket && (elapsed(now,s.socketAt||s.socket.started,18000) ||
+        elapsed(now,s.socket.started,23.5*3600000))) disconnect(key,"行情流中断或到期，正在重连");
+    connect(key);
+    void cycle(key,force);
+  }
+  schedulePaint();
+}
+
+function view(key,selected) {
+  const series=state[key].series[selected];
+  if (series.calculated!==series.version) {
+    const bars=closedTail(series.bars,intervalOf(selected)).slice(-LIMIT);
+    const points=analyze(bars);
+    series.analysis={bars,latest:last(points),report:backtest(bars,points,intervalOf(selected))};
+    series.calculated=series.version;
+  }
+  return series.analysis;
+}
+
+function trend(score) {
+  return score>=3 ? "偏多" : score<=-3 ? "偏空" : "中性";
+}
+
+const metricFields={
+  high:"24 小时最高 · USDT",low:"24 小时最低 · USDT",volume:"24 小时成交额 · USDT",
+  mark:"永续标记价格 · USDT",funding:"资金费率",fundingTime:"下次资金费结算",
+  oi:"永续持仓量 · BTC",ratio:"全市场多空账户比 · 5m",basis:"永续 − 现货 · USDT"
+};
+const indicatorFields={
+  ema20:"EMA20",rsi:"RSI14",histogram:"MACD 柱",flow:"主动买卖差 · USDT",
+  support:"参考支撑",resistance:"参考压力",upper:"布林带上轨",lower:"布林带下轨"
+};
+const reportFields={count:"信号次数",accuracy:"方向命中率",hits:"命中",misses:"未命中",ties:"平盘",sides:"偏多 / 偏空"};
+
+function makeFields(container,labels) {
+  for (const [key,label] of Object.entries(labels)) {
+    const group=document.createElement("div"), term=document.createElement("dt"), value=document.createElement("dd");
+    term.textContent=label;
+    value.id=container+"-"+key;
+    value.textContent="—";
+    group.append(term,value);
+    $(container).append(group);
+  }
+}
+
+function draw() {
+  drawQueued=false;
+  const canvas=$("chart"), context=canvas.getContext("2d");
+  if (!context) { put("inspect","当前浏览器无法绘制图表"); return; }
+  const width=canvas.clientWidth,height=canvas.clientHeight;
+  if (!width || !height) return;
+  const scale=Math.min(2,window.devicePixelRatio||1);
+  const scaledWidth=Math.round(width*scale),scaledHeight=Math.round(height*scale);
+  if (canvas.width!==scaledWidth || canvas.height!==scaledHeight) {
+    canvas.width=scaledWidth;
+    canvas.height=scaledHeight;
+  }
+  context.setTransform(scale,0,0,scale,0,0);
+  context.clearRect(0,0,width,height);
+  const bars=state[market].series[period].bars.slice(-72);
+  if (!bars.length) {
+    put("inspect","等待 K 线数据…");
+    return;
+  }
+  const right=width-68,top=14,bottom=height-83,volBottom=height-24;
+  const lo=Math.min(...bars.map(b=>b.l)),hi=Math.max(...bars.map(b=>b.h));
+  const padding=(hi-lo||hi*.001)*.04, floor=lo-padding, ceil=hi+padding;
+  const y=value=>top+(ceil-value)/(ceil-floor)*(bottom-top);
+  const step=right/bars.length, maxVolume=Math.max(1,...bars.map(bar=>bar.v));
+  context.font="11px system-ui";
+  for (let i=0;i<5;i++) {
+    const value=ceil-(ceil-floor)*i/4, row=y(value);
+    context.fillStyle="#2b3a4c";
+    context.fillRect(0,row,right,1);
+    context.fillStyle="#a6b7cb";
+    context.fillText(fmt(value,0),right+5,row+4);
+  }
+  const selectedIndex=bars.findIndex(bar=>bar.t===cursorTime);
+  for (const [i,bar] of bars.entries()) {
+    const x=(i+.5)*step, body=Math.max(1,step*.65), color=bar.c>=bar.o ? "#69e5b0" : "#ff8b9b";
+    if (i && bar.t-bars[i-1].t!==intervalOf(period)) {
+      context.fillStyle="#ffcc72";
+      context.fillRect(i*step,top,1,volBottom-top);
+    }
+    if (i===selectedIndex) {
+      context.fillStyle="#25364a";
+      context.fillRect(i*step,top,step,volBottom-top);
+    }
+    context.fillStyle=color;
+    context.globalAlpha=bar.closed ? 1 : .62;
+    context.fillRect(x-.5,y(bar.h),1,Math.max(1,y(bar.l)-y(bar.h)));
+    context.fillRect(x-body/2,Math.min(y(bar.o),y(bar.c)),body,Math.max(1,Math.abs(y(bar.o)-y(bar.c))));
+    const volume=bar.v/maxVolume*48;
+    context.globalAlpha=.48;
+    context.fillRect(x-body/2,volBottom-volume,body,volume);
+    context.globalAlpha=1;
+  }
+  context.fillStyle="#a6b7cb";
+  const tickOptions=period==="1d" ? {month:"2-digit",day:"2-digit"} : {hour:"2-digit",minute:"2-digit",hour12:false};
+  const axisTime=time=>new Date(time).toLocaleString("zh-CN",tickOptions);
+  context.fillText(axisTime(bars[0].t),4,height-6);
+  const label=axisTime(last(bars).t);
+  context.fillText(label,right-context.measureText(label).width,height-6);
+  const item=bars[selectedIndex]||last(bars);
+  put("inspect",date(item.t)+" · "+(item.closed ? "已收盘" : "未收盘")+
+    " · 开 "+fmt(item.o)+" · 高 "+fmt(item.h)+" · 低 "+fmt(item.l)+" · 收 "+fmt(item.c)+" · 量 "+fmt(item.v)+" BTC");
+}
+
+function queueDraw() {
+  if (!drawQueued) {
+    drawQueued=true;
+    requestAnimationFrame(draw);
+  }
+}
+
+function render() {
+  const now=Date.now(), s=state[market], f=state.future, selected=s.series[period], analysis=view(market,period);
+  const offline=!navigator.onLine;
+  for (const [key,entry] of Object.entries(state)) {
+    const quote=entry.quote, active=fresh(quote,now) && !offline;
+    put(key+"-price",fmt(quote?.price));
+    put(key+"-move","24 小时涨跌 "+pct(quote?.change));
+    $(key+"-move").className=active && quote.change!==0 ? quote.change>0 ? "up" : "down" : "muted";
+    put(key+"-status",offline ? "设备离线" : active ? (quote.source==="WS" ?
+      (freshWS(entry,quote,now) ? "实时 · WS" : "最近 WS · 等待更新") : "轮询 · REST")+" · "+clock(quote.received) :
+      quote ? "行情已过期 · "+clock(quote.received) : entry.restError ? "行情不可用" : "正在等待行情…");
+    const wait=entry.cooldown>now ? " · REST 冷却至 "+clock(entry.cooldown) : "";
+    const streaming=entry.socket && entry.socketAt;
+    const retry=entry.retryAt>now ? " · "+Math.ceil((entry.retryAt-now)/1000)+" 秒后重试" : "";
+    put(key+"-detail",MARKETS[key].label+" · "+(offline ? "离线" : streaming ? "WS 已收到数据" : entry.wsError||"WS 等待数据")+
+      (offline ? "" : retry)+(entry.restError ? " · "+entry.restError : "")+wait);
+  }
+  const plot=last(selected.bars), end=last(analysis.bars)?.end;
+  const current=!offline && isCurrent(plot,now,intervalOf(period));
+  put("chart-status",plot ? (current ? (elapsed(now,selected.wsAt,10000) ? "REST 历史" : "WS 更新") : "历史快照 · 已过期")+
+    " · "+MARKETS[market].label+" "+period : selected.error||"等待数据…");
+  for (const key of Object.keys(indicatorFields)) put("indicators-"+key,fmt(analysis.latest?.[key],key==="flow" ? 0 : 2));
+
+  for (const p of Object.keys(PERIODS)) {
+    const series=s.series[p], item=view(market,p), score=item.latest?.score;
+    const recent=!offline && isCurrent(last(item.bars),now,intervalOf(p));
+    put("score-"+p,Number.isFinite(score) ? (score>0 ? "+" : "")+score : "—");
+    put("trend-"+p,item.latest ? trend(score)+(recent ? "" : " · 历史") :
+      series.error ? "数据不可用" : item.bars.length ? "预热不足" : "等待数据");
+  }
+  const report=analysis.report, count=report.long+report.short;
+  const values={count:report.eligible ? count : "—",accuracy:count ? pct(100*report.hits/count,1) : "—",
+    hits:count ? report.hits : "—",misses:count ? report.misses : "—",ties:count ? report.ties : "—",
+    sides:count ? report.long+" / "+report.short : "—"};
+  for (const [key,value] of Object.entries(values)) put("backtest-"+key,String(value));
+  put("sample",analysis.bars.length ? analysis.bars.length+" 根连续已收盘 K 线 · "+report.eligible+" 个可评估时点 · "+
+    date(analysis.bars[0].t)+" 至 "+date(end)+"（设备时间）" : selected.error||"等待历史数据…");
+
+  const q=fresh(s.quote,now) && !offline ? s.quote : null;
+  const mark=fresh(f.mark,now) && !offline ? f.mark : null;
+  const spot=state.spot.quote, future=f.quote;
+  const aligned=!offline && fresh(spot,now) && fresh(future,now) && Math.abs(spot.stamp-future.stamp)<=20000;
+  const basis=aligned ? future.price-spot.price : NaN;
+  const extraValue=id=>!offline && f.extras[id] && !elapsed(now,f.extras[id].received,180000) ? f.extras[id].value : NaN;
+  const metrics={high:fmt(q?.high),low:fmt(q?.low),volume:fmt(q?.volume,0),mark:fmt(mark?.price),
+    funding:mark ? pct(mark.rate*100,4) : "—",fundingTime:mark?.next ? date(mark.next) : "—",
+    oi:fmt(extraValue("oi")),ratio:fmt(extraValue("ratio"),3),basis:fmt(basis)};
+  for (const [key,value] of Object.entries(metrics)) put("metrics-"+key,value);
+  const range=q ? pct(100*(q.high-q.low)/q.low) : "—";
+  put("risk",MARKETS[market].label+" 24 小时高低价振幅 "+range+
+    (aligned ? " · 永续相对现货价差 "+pct(100*basis/spot.price,3) : " · 同期价差暂不可用"));
+  put("system",offline ? "设备离线。已接收的数据可能过期。" : "公开行情 · 行情流中断时自动轮询并重连");
+  put("history-detail","所选 K 线 · REST "+(selected.restAt ? clock(selected.restAt) : "等待同步")+
+    (selected.error ? " · "+selected.error : "")+(end ? " · 最新已收盘 "+date(end) : ""));
+  const extras=[["标记价格","mark"],["持仓量","oi"],["多空账户比","ratio"]].filter(([,field])=>f.extras[field]?.error && !(field==="mark"&&mark));
+  put("metrics-detail",extras.map(([label,field])=>label+" · "+f.extras[field].error).join("；"));
+  $("refresh").disabled=offline || Object.values(state).some(entry=>entry.pending);
+  queueDraw();
+}
+
+function schedulePaint() {
+  needsPaint=true;
+  if (paintTimer) return;
+  paintTimer=setTimeout(()=>{
+    paintTimer=0;
+    if (needsPaint) render();
+    needsPaint=false;
+  },250);
+}
+
+function select(key,p) {
+  if (key===market && p===period) return;
+  const previous=market;
+  market=key; period=p; cursorTime=null;
+  for (const button of document.querySelectorAll("[data-market]")) button.setAttribute("aria-pressed",String(button.dataset.market===key));
+  for (const button of document.querySelectorAll("[data-period]")) button.setAttribute("aria-pressed",String(button.dataset.period===p));
+  for (const changed of new Set([previous,key])) {
+    // Keep an existing retry deadline when switching periods on an unhealthy connection.
+    closeSocket(state[changed]);
+  }
+  tick();
+  schedulePaint();
+}
+
+for (const key of Object.keys(PERIODS)) {
+  const button=document.createElement("button"), row=document.createElement("tr");
+  button.type="button";
+  button.dataset.period=key;
+  button.setAttribute("aria-pressed",String(key===period));
+  button.textContent=key==="1d" ? "日线" : key.replace("m"," 分").replace("h"," 小时");
+  button.addEventListener("click",()=>select(market,key));
+  $("periods").append(button);
+  for (const [className,value] of [["period",key],["score","—"],["trend","等待数据"]]) {
+    const cell=document.createElement(className==="period" ? "th" : "td");
+    if (className==="period") cell.scope="row";
+    cell.id=className+"-"+key;
+    cell.textContent=value;
+    row.append(cell);
+  }
+  $("signals").append(row);
+}
+makeFields("indicators",indicatorFields);
+makeFields("metrics",metricFields);
+makeFields("backtest",reportFields);
+for (const button of document.querySelectorAll("[data-market]")) {
+  button.addEventListener("click",()=>select(button.dataset.market,period));
+}
+$("refresh").addEventListener("click",()=>tick(true));
+$("chart").addEventListener("pointerdown",event=>{
+  const bounds=event.currentTarget.getBoundingClientRect(), bars=state[market].series[period].bars.slice(-72);
+  const index=Math.floor((event.clientX-bounds.left)/(bounds.width-68)*bars.length);
+  if (bars[index]) { cursorTime=bars[index].t; queueDraw(); }
+});
+$("chart").addEventListener("keydown",event=>{
+  if (!["ArrowLeft","ArrowRight","End"].includes(event.key)) return;
+  event.preventDefault();
+  const bars=state[market].series[period].bars.slice(-72), index=bars.findIndex(bar=>bar.t===cursorTime);
+  const target=event.key==="End" ? bars.length-1 : Math.max(0,Math.min(bars.length-1,(index<0 ? bars.length-1 : index)+(event.key==="ArrowLeft" ? -1 : 1)));
+  cursorTime=bars[target]?.t ?? null;
+  queueDraw();
+});
+window.addEventListener("resize",queueDraw);
+window.addEventListener("online",()=>tick(true));
+window.addEventListener("offline",()=>tick());
+document.addEventListener("visibilitychange",()=>{if (!document.hidden) tick();});
+setInterval(tick,2000);
+tick();
+</script>
+</body>
+</html>
