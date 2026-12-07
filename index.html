@@ -4,23 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>BTC-AI PRO 4.1</title>
+<title>BTC 日线合约 · BTC-AI PRO</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#121c29;--line:#2b3a4c;--text:#eef4fc;--muted:#a6b7cb;--accent:#ffcc72;--up:#69e5b0;--down:#ff8b9b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}main{width:min(1160px,100% - 28px);margin:auto;padding:30px 0}header,.toolbar,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,40px);letter-spacing:-.04em}h1 span{color:var(--accent)}h2{font-size:19px}.muted,small,dt,footer{color:var(--muted)}.quotes,.lower,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px;min-width:0}.quote strong{display:block;font-size:clamp(26px,5vw,42px);line-height:1.25;margin:6px 0;font-variant-numeric:tabular-nums}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--accent)}button{border:1px solid var(--line);background:#182637;color:var(--text);padding:8px 12px;min-height:44px;border-radius:8px;cursor:pointer;font:inherit}button[aria-pressed=true]{background:var(--accent);color:#222016;border-color:var(--accent);font-weight:700}button:disabled{opacity:.6;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.group{display:flex;gap:6px;flex-wrap:wrap}.toolbar{margin:14px 0}.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:12px 0 0}dl div{padding:9px 0;border-top:1px solid var(--line)}dd{margin:2px 0 0;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}canvas{width:100%;height:clamp(240px,40vw,400px);display:block;background:#0d1520;border-radius:8px}#inspect{min-height:23px;margin-top:7px;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}summary{cursor:pointer;margin:8px 0}details p,p.note{margin:7px 0}footer a{color:var(--accent)}@media(max-width:620px){.lower{grid-template-columns:1fr}.quotes{gap:7px}.quote{padding:10px}.quote strong{font-size:clamp(18px,5.1vw,27px)}.quote small{font-size:12px}.panel:not(.quote){padding:12px}}
 .study{font-size:clamp(12px,2.5vw,15px)}
+.pain-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.pain-side{border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.pain-side strong{font-size:clamp(17px,4.6vw,25px);display:block;font-variant-numeric:tabular-nums}.pain-form label{display:block;color:var(--muted);margin:6px 0}.pain-form input{display:block;width:100%;background:var(--bg);color:var(--text);font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <div><h1>BTC-AI PRO <span>4.1</span></h1><p class="muted">BTC/USDT · 币安公开行情</p></div>
+  <div><h1>BTC <span>日线合约</span></h1><p class="muted">BTC/USDT · 币安公开行情</p></div>
   <button id="refresh" type="button">立即重试行情</button>
 </header>
 <noscript><p class="warn">此页面需要启用 JavaScript 才能加载行情。</p></noscript>
 <div class="quotes">
-  <section class="panel quote" aria-label="现货行情"><small>BTC/USDT 现货</small><strong id="spot-price">—</strong><p id="spot-move">近 4 小时涨跌 —</p><small id="spot-status">正在连接…</small></section>
-  <section class="panel quote" aria-label="永续行情"><small>BTCUSDT U 本位永续</small><strong id="future-price">—</strong><p id="future-move">近 4 小时涨跌 —</p><small id="future-status">正在连接…</small></section>
+  <section class="panel quote" aria-label="现货行情"><small>BTC/USDT 现货</small><strong id="spot-price">—</strong><p id="spot-move">最近已收盘日线涨跌 —</p><small id="spot-status">正在连接…</small></section>
+  <section class="panel quote" aria-label="永续行情"><small>BTCUSDT U 本位永续</small><strong id="future-price">—</strong><p id="future-move">最近已收盘日线涨跌 —</p><small id="future-status">正在连接…</small></section>
 </div>
 <section class="panel" aria-labelledby="flow-four-title">
   <div class="section-head"><h2 id="flow-four-title">最近 4 小时 · 多空账户与成交</h2><small id="flow-four-time">等待完整成交窗口…</small></div>
@@ -31,11 +32,11 @@
   <p class="muted">账户比是币安 BTCUSDT 永续的 4 小时周期统计。成交金额使用两市场最近共同收盘的 16 根 15 分钟 K 线。主动成交额衡量买卖主动性，公开数据无法据此拆分多空账户各自的持仓金额，也无法区分开仓和平仓。</p>
 </section>
 <section class="panel" aria-labelledby="chart-title">
-  <div class="section-head"><h2 id="chart-title">4 小时 K 线与成交量</h2><small id="chart-status" aria-live="polite">等待数据…</small></div>
+  <div class="section-head"><h2 id="chart-title">日线 K 线与成交量</h2><small id="chart-status" aria-live="polite">等待数据…</small></div>
   <div class="toolbar">
     <div id="markets" class="group" role="group" aria-label="分析市场">
-      <button type="button" data-market="spot" aria-pressed="true">现货</button>
-      <button type="button" data-market="future" aria-pressed="false">永续</button>
+      <button type="button" data-market="spot" aria-pressed="false">现货</button>
+      <button type="button" data-market="future" aria-pressed="true">永续</button>
     </div>
   </div>
   <canvas id="chart" tabindex="0" aria-label="最近 72 根 K 线和成交量。用左右方向键查看每根 K 线。" aria-describedby="inspect"></canvas>
@@ -44,47 +45,53 @@
   <dl class="stats" id="indicators"></dl>
 </section>
 <section class="panel" aria-labelledby="liquidation-title">
-  <h2 id="liquidation-title">潜在清算集中价带</h2>
-  <p class="note"><a class="warn" href="https://www.coinglass.com/pro/futures/LiquidationMap">打开币安 BTC/USDT 清算地图 · CoinGlass</a></p>
-  <p class="muted">按价格看分布。现价上方关注潜在空头清算密集区，下方关注潜在多头清算密集区。图上强度为第三方模型估算。</p>
+  <div class="section-head"><h2 id="liquidation-title">BTC 清算痛点</h2><small id="pain-price">币安永续最新成交价 —</small></div>
+  <div class="pain-grid">
+    <div class="pain-side"><small class="up">上方 · 空头痛点</small><strong id="pain-short">—</strong><small id="pain-short-amount">估算金额 —</small><p id="pain-short-distance">距现价 —</p></div>
+    <div class="pain-side"><small class="down">下方 · 多头痛点</small><strong id="pain-long">—</strong><small id="pain-long-amount">估算金额 —</small><p id="pain-long-distance">距现价 —</p></div>
+  </div>
+  <p class="note"><a class="warn" href="https://www.coinmeta.com/zh/liquidationPain" target="_blank" rel="noopener">打开币界网清算痛点，搜索 BTC</a></p>
+  <p id="pain-info" class="muted" aria-live="polite">暂无已录入的清算数据。价位和金额需从来源录入。</p>
+  <details><summary>录入清算价位与金额</summary>
+    <form id="pain-form" class="pain-form">
+      <div class="pain-grid">
+        <div><label>上方空头痛点（USD）<input name="short" type="number" inputmode="decimal" min="0.01" step="any" required></label><label>空头估算金额（USD，可留空）<input name="shortAmount" type="number" inputmode="decimal" min="0" step="any"></label></div>
+        <div><label>下方多头痛点（USD）<input name="long" type="number" inputmode="decimal" min="0.01" step="any" required></label><label>多头估算金额（USD，可留空）<input name="longAmount" type="number" inputmode="decimal" min="0" step="any"></label></div>
+      </div>
+      <button type="submit">显示这组价位</button>
+    </form>
+    <p class="muted note">请从币界网选择同一计算窗口（12h、24h 或 48h），并把「万」和「亿」换算成美元后填入。距离以币安永续 USDT 价格作近似参照。录入的价位不会自动更新。</p>
+  </details>
 </section>
 <section class="panel" aria-labelledby="study-title">
-  <h2 id="study-title">永续 · 未来 4 小时方向成绩单</h2>
-  <div class="group note" id="study-groups" role="group" aria-label="历史样本间隔">
-    <button type="button" data-sample="all" aria-pressed="true">每 15 分钟</button>
-    <button type="button" data-sample="hour" aria-pressed="false">每四小时</button>
-  </div>
-  <p id="study-status" class="note muted">等待历史数据…</p>
-  <p id="study-verdict" class="note">等待可以同场比较的信号…</p>
-  <table class="study"><thead><tr><th scope="col">规则</th><th scope="col">信号 / 样本</th><th scope="col">覆盖率</th><th scope="col">命中率</th></tr></thead><tbody id="study-results"></tbody></table>
-  <p id="study-latest" class="note muted"></p>
-  <p id="study-structure" class="note"></p>
-  <details><summary>与原版在同一时点比较</summary>
-    <table class="study"><thead><tr><th scope="col">规则</th><th scope="col">共同信号</th><th scope="col">新版命中</th><th scope="col">原版命中</th></tr></thead><tbody id="study-paired"></tbody></table>
-    <p class="muted">只比较两套规则都给出方向的时点。这里的原版命中数随比较对象变化。</p>
-  </details>
-  <details><summary>样本与规则</summary><p>以每根 15 分钟收盘作为历史观察点，不用于短线入场。四条规则共用有双市场 K 线及历史 OI 的时点。以随后十六根完整 K 线的首开末收计算方向。平盘计入信号分母，未命中。「每四小时」只保留 UTC 四小时边界的观察点，使结果窗口不重叠。</p>
-  <p>新规则要求过去四小时价格方向与两路 CVD 变化同向，且 OI 上升。收盘确认还要求收盘越过之前 12 根的高点或低点。OI 使用至少提前一个周期的样本作为发布延迟缓冲。该缓冲是假设，历史接口未提供每条样本的首次发布时间。</p>
-  <p>这是固定规则的近期历史对比。原版历史准确率卡保留原有口径。当前成绩单未衡量可交易收益，也没有验证长期样本外提升。</p></details>
+  <h2 id="study-title">BTC 永续多周期观察</h2>
+  <dl class="stats" id="daily-framework"></dl>
+  <p class="muted note" id="daily-data-status">等待周线、日线与 1 小时历史…</p>
+  <details><summary>方向与价位口径</summary><p>周线用收盘与 EMA20 判断背景。日线用收盘与 EMA20、EMA50 的排列判断结构，EMA200 单独展示。1 小时只显示已收盘后的站上、跌破或回到区间，参考边界来自此前 12 根。资金数据独立展示。</p></details>
+</section>
+<section class="panel" aria-labelledby="daily-test-title">
+  <h2 id="daily-test-title">日线趋势规则 · 1 至 3 天历史对照</h2>
+  <table class="study"><thead><tr><th scope="col">观察期限</th><th scope="col">样本</th><th scope="col">信号</th><th scope="col">命中率</th><th scope="col">前一日方向</th></tr></thead><tbody id="daily-test"></tbody></table>
+  <p class="muted note">每天收盘后形成判断，使用随后完整日线的首开末收验证。表中基准只在趋势规则也发出方向的时点计分，持平计为未命中。样本可能重叠，结果未计成本。</p>
 </section>
 <div class="lower">
-  <section class="panel"><h2>4 小时指标状态</h2>
+  <section class="panel"><h2>日线指标状态</h2>
     <p id="hour-trend" class="note">等待已收盘数据…</p>
     <p class="muted">只使用已收盘 K 线。分数范围 −4 至 +4，描述已经发生的行情。</p>
     <details><summary>评分与指标口径</summary><p>收盘价相对 EMA20、MACD 柱（12, 26, 9）、RSI14 高于 55 或低于 45、近 20 根主动买卖差分别计 +1、0 或 −1。RSI 使用 Wilder 平滑。EMA 从第一根收盘价初始化，分析预热至少 60 根。</p><p>主动买卖差为 2 × 主动买入成交额 − 总成交额，单位 USDT。布林带采用 20 根收盘价的均值 ± 2 倍总体标准差。参考支撑和压力分别是近 30 根的最低与最高价。</p></details>
   </section>
   <section class="panel"><h2>历史方向回测</h2><dl class="stats" id="backtest"></dl><p id="sample" class="muted note">等待历史数据…</p>
-    <details open><summary>回测方法</summary><p>使用所选市场和周期最近最多 500 根连续已收盘 K 线。预热 60 根后，按当时可见的收盘数据计算评分。绝对值达到 3 时，按下一根开盘价到收盘价的方向计分。平盘单列，并计入命中率分母。跳过尚无完整下一根的信号。</p><p>买入持有收益和成交收益均未建模。开盘价只是观察起点，手续费、滑点、资金费率与实际成交条件均未纳入。样本内历史命中率可能随市场环境改变。分数与命中率都不代表未来概率或投资建议。</p></details>
+    <details open><summary>回测方法</summary><p>使用所选市场最近最多 500 根连续已收盘日线。预热 60 根后，按当时可见的收盘数据计算评分。绝对值达到 3 时，按下一根开盘价到收盘价的方向计分。平盘单列，并计入命中率分母。跳过尚无完整下一根的信号。</p><p>买入持有收益和成交收益均未建模。开盘价只是观察起点，手续费、滑点、资金费率与实际成交条件均未纳入。样本内历史命中率可能随市场环境改变。分数与命中率都不代表未来概率或投资建议。</p></details>
   </section>
 </div>
 <section class="panel"><h2>市场风险监控</h2><p id="risk" class="muted note">等待行情…</p><dl class="stats" id="metrics"></dl></section>
 <section class="panel"><h2>连接与数据状态</h2><p id="system" class="note muted">正在启动…</p><p id="spot-detail"></p><p id="future-detail"></p><p id="history-detail"></p><p id="metrics-detail"></p></section>
-<footer>时间按设备时区显示。K 线周期按 UTC 对齐。<a href="https://developers.binance.com/en/docs/products/spot/rest-api">现货 API</a> · <a href="https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market">永续行情流</a></footer>
+<footer>时间按设备时区显示。币安日线按 UTC 划分，北京时间 08:00 收盘。<a href="https://developers.binance.com/en/docs/products/spot/rest-api">现货 API</a> · <a href="https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market">永续行情流</a></footer>
 </main>
 <script>
 "use strict";
 
-const PERIODS = {"15m":15,"4h":240};
+const PERIODS = {"15m":15,"1h":60,"1d":1440,"1w":10080};
 const MARKETS = {
   spot:{label:"现货", rest:["https://data-api.binance.vision","https://api.binance.com"], prefix:"/api/v3", ws:"wss://data-stream.binance.vision/stream?streams="},
   future:{label:"永续", rest:["https://fapi.binance.com"], prefix:"/fapi/v1", ws:"wss://fstream.binance.com/market/stream?streams="}
@@ -108,7 +115,7 @@ function candle(row,interval,snapshot) {
   if (!Array.isArray(row) || row.length < 11) return null;
   const [t,o,h,l,c,v,end,q,,,buy] = row.map(numeric);
   if (![t,o,h,l,c,v,end,q,buy].every(Number.isFinite) ||
-      !Number.isSafeInteger(t) || t <= 0 || t % interval !== 0 || end !== t+interval-1 ||
+      !Number.isSafeInteger(t) || t <= 0 || (t+(interval===604800000 ? 259200000 : 0)) % interval !== 0 || end !== t+interval-1 ||
       l <= 0 || l > Math.min(o,c) || h < Math.max(o,c) || v < 0 || q < 0 || buy < 0 ||
       buy > q+0.000001 || t > snapshot) return null;
   return {t,o,h,l,c,v,end,q,buy,closed:end < snapshot};
@@ -134,10 +141,12 @@ function closedTail(bars,interval) {
 
 function analyze(bars) {
   const points = [];
-  let ema20,ema12,ema26,signal,gain=0,loss=0;
+  let ema20,ema50,ema200,ema12,ema26,signal,gain=0,loss=0;
   for (let i=0;i<bars.length;i++) {
     const bar = bars[i], c = bar.c;
     ema20 = i ? ema20+(c-ema20)*2/21 : c;
+    ema50 = i ? ema50+(c-ema50)*2/51 : c;
+    ema200 = i ? ema200+(c-ema200)*2/201 : c;
     ema12 = i ? ema12+(c-ema12)*2/13 : c;
     ema26 = i ? ema26+(c-ema26)*2/27 : c;
     const macd = ema12-ema26;
@@ -157,7 +166,7 @@ function analyze(bars) {
     const flow = recent.reduce((sum,item)=>sum+2*item.buy-item.q,0);
     const levels = bars.slice(i-29,i+1);
     const score = Math.sign(c-ema20)+Math.sign(histogram)+(rsi>55 ? 1 : rsi<45 ? -1 : 0)+Math.sign(flow);
-    points.push({ema20,rsi,histogram,flow,score,upper:average+2*deviation,lower:average-2*deviation,
+    points.push({ema20,ema50:i>=49 ? ema50 : null,ema200:i>=199 ? ema200 : null,rsi,histogram,flow,score,upper:average+2*deviation,lower:average-2*deviation,
       support:Math.min(...levels.map(item=>item.l)),resistance:Math.max(...levels.map(item=>item.h))});
   }
   return points;
@@ -195,8 +204,8 @@ const state = Object.fromEntries(Object.keys(MARKETS).map(key => [key,{
   quote:null,mark:null,extras:{},socket:null,socketAt:0,retryAt:0,attempt:0,wsError:"",
   restError:"",cooldown:0,pending:false,lastPoll:0,lastExtra:0,preferred:0
 }]));
-const period="4h";
-let market="spot", cursorTime=null, drawQueued=false, paintTimer=0, needsPaint=false;
+const period="1d";
+let market="future", cursorTime=null, drawQueued=false, paintTimer=0, needsPaint=false;
 const intervalOf = period => PERIODS[period]*60000;
 const errorText = error => error instanceof Error ? error.message : String(error);
 const fresh = (entry,now=Date.now()) => entry && !elapsed(now,entry.received,QUOTE_STALE);
@@ -407,7 +416,7 @@ async function cycle(key,force=false) {
   const s=state[key], now=Date.now();
   if (s.pending || !navigator.onLine || now<s.cooldown) return;
   const selected=market===key ? period : null;
-  const periods=[period];
+  const periods=key==="future" ? [period,"1w","1h"] : [period];
   const due=periods.filter(p=>{
     const series=s.series[p];
     const continuous=closedTail(series.bars,intervalOf(p));
@@ -497,7 +506,7 @@ const metricFields={
   oi:"即时永续持仓量 · BTC",basis:"即时永续 − 现货 · USDT"
 };
 const indicatorFields={
-  ema20:"EMA20",rsi:"RSI14",histogram:"MACD 柱",flow:"近 4 小时主动买卖差 · USDT",
+  ema20:"EMA20",ema50:"EMA50",ema200:"EMA200",rsi:"RSI14",histogram:"MACD 柱",flow:"最近收盘日线主动买卖差 · USDT",
   support:"参考支撑",resistance:"参考压力",upper:"布林带上轨",lower:"布林带下轨"
 };
 const reportFields={count:"信号次数",accuracy:"方向命中率",hits:"命中",misses:"未命中",ties:"平盘",sides:"上行 / 下行信号"};
@@ -566,7 +575,7 @@ function draw() {
     context.globalAlpha=1;
   }
   context.fillStyle="#a6b7cb";
-  const tickOptions={month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false};
+  const tickOptions={month:"2-digit",day:"2-digit"};
   const axisTime=time=>new Date(time).toLocaleString("zh-CN",tickOptions);
   context.fillText(axisTime(bars[0].t),4,height-6);
   const label=axisTime(last(bars).t);
@@ -587,12 +596,14 @@ function render() {
   renderResearch();
   const now=Date.now(), s=state[market], f=state.future, selected=s.series[period], analysis=view(market,period);
   const offline=!navigator.onLine;
+  renderPain(!offline && fresh(f.quote,now) ? f.quote.price : NaN);
   const hourly=offline || !displayWindow || now-displayWindow.end>STUDY_STEP+180000 ? null : displayWindow;
   for (const [key,entry] of Object.entries(state)) {
     const quote=entry.quote, active=fresh(quote,now) && !offline;
-    const change=hourly?.amounts[key==="spot" ? 0 : 1].change;
+    const day=last(view(key,period).bars);
+    const change=Number.isFinite(day?.c) ? 100*(day.c/day.o-1) : NaN;
     put(key+"-price",fmt(quote?.price));
-    put(key+"-move","近 4 小时涨跌 "+pct(change));
+    put(key+"-move","最近已收盘日线涨跌 "+pct(change));
     $(key+"-move").className=change>0 ? "up" : change<0 ? "down" : "muted";
     put(key+"-status",offline ? "设备离线" : active ? (quote.source==="WS" ?
       (freshWS(entry,quote,now) ? "实时 · WS" : "最近 WS · 等待更新") : "轮询 · REST")+" · "+clock(quote.received) :
@@ -613,7 +624,7 @@ function render() {
   put("chart-status",plot ? (current ? (elapsed(now,selected.wsAt,10000) ? "REST 历史" : "WS 更新") : "历史快照 · 已过期")+
     " · "+MARKETS[market].label+" "+period : selected.error||"等待数据…");
   const q=hourly?.amounts[market==="spot" ? 0 : 1];
-  for (const key of Object.keys(indicatorFields)) put("indicators-"+key,fmt(key==="flow" ? q?.net : analysis.latest?.[key],key==="flow" ? 0 : 2));
+  for (const key of Object.keys(indicatorFields)) put("indicators-"+key,fmt(key==="flow" ? dayDelta(last(analysis.bars)) : analysis.latest?.[key],key==="flow" ? 0 : 2));
   const score=analysis.latest?.score;
   put("hour-trend",Number.isFinite(score) ? trend(score)+" · "+(score>0 ? "+" : "")+score+
     (current ? "" : " · 历史快照") : selected.error||"等待足够的已收盘 K 线");
@@ -679,6 +690,18 @@ for (const button of document.querySelectorAll("[data-market]")) {
   button.addEventListener("click",()=>select(button.dataset.market));
 }
 $("refresh").addEventListener("click",retryMarkets);
+$("pain-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const data=new FormData(event.currentTarget);
+  const short=numeric(data.get("short")), long=numeric(data.get("long"));
+  if (!(short>long && long>0)) {
+    put("pain-info","请核对价位：上方空头痛点应高于下方多头痛点。");
+    return;
+  }
+  painLevels={short,long,shortAmount:numeric(data.get("shortAmount")),longAmount:numeric(data.get("longAmount")),recorded:Date.now()};
+  put("pain-info","手动录入 · "+date(painLevels.recorded)+" · 清算价位与金额是来源的估算。");
+  schedulePaint();
+});
 $("chart").addEventListener("pointerdown",event=>{
   const bounds=event.currentTarget.getBoundingClientRect(), bars=state[market].series[period].bars.slice(-72);
   const index=Math.floor((event.clientX-bounds.left)/(bounds.width-68)*bars.length);
@@ -697,11 +720,29 @@ window.addEventListener("online",()=>tick(true));
 window.addEventListener("offline",()=>tick());
 document.addEventListener("visibilitychange",()=>{if (!document.hidden) tick();});
 const STUDY_STEP=900000, STUDY_HORIZON=4;
+let painLevels=null;
+function painDistance(level,price) {
+  if (!Number.isFinite(level) || !Number.isFinite(price) || price<=0) return null;
+  const delta=level-price;
+  return {delta,percent:delta/price*100};
+}
+function renderPain(price) {
+  put("pain-price","币安永续最新成交价 "+fmt(price));
+  if (!painLevels) return;
+  for (const side of ["short","long"]) {
+    const level=painLevels[side], amount=painLevels[side+"Amount"], distance=painDistance(level,price);
+    put("pain-"+side,fmt(level));
+    put("pain-"+side+"-amount","估算金额 "+(Number.isFinite(amount) ? fmt(amount,0)+" USD" : "—"));
+    const crossed=distance && (side==="short" ? distance.delta<=0 : distance.delta>=0);
+    put("pain-"+side+"-distance",!distance ? "距现价 —" : crossed ? "现价已到或越过该录入价位" :
+      "距现价 "+(distance.delta>0 ? "+" : "")+fmt(distance.delta)+" · "+(distance.percent>0 ? "+" : "")+pct(distance.percent));
+  }
+}
 const study={last:0,pending:false,oi:[],error:"",updated:0};
 const HOUR=STUDY_STEP*STUDY_HORIZON;
-const FORECAST_STEPS=16;
-const studyLabels=["4.0 原评分","价格 + OI + 双 CVD","再加收盘突破确认","上一根方向"];
-let studySample="all";
+
+
+
 
 function volumeComparison(map,end,total,steps) {
   const baseline=[];
@@ -801,48 +842,16 @@ async function loadStudy(force=false) {
     study.oi=await request("future","/futures/data/openInterestHist",{symbol:SYMBOL,period:"15m",limit:500},parseInterest);
     study.updated=Date.now();
     study.error="";
+    try {
+      study.funding=await request("future","/fapi/v1/fundingRate",{symbol:SYMBOL,limit:10},data=>{
+        if(!Array.isArray(data)) return null;
+        const rows=data.filter(row=>row.symbol===SYMBOL).map(row=>({time:numeric(row.fundingTime),rate:numeric(row.fundingRate)})).filter(row=>row.time>0&&Number.isFinite(row.rate));
+        return rows.length ? rows.sort((a,b)=>a.time-b.time) : null;
+      });
+      study.updated=Date.now();
+    } catch (error) { study.error=errorText(error); }
   } catch (error) { study.error=errorText(error); }
   finally { study.pending=false; schedulePaint(); }
-}
-
-function studySignals(future,spot,interest) {
-  const spotByTime=new Map(spot.map(bar=>[bar.t,bar]));
-  const points=analyze(future), entries=[];
-  let oiIndex=-1;
-  for (let i=WARMUP-1;i<future.length;i++) {
-    const bar=future[i], closeTime=bar.end+1;
-    // Use OI samples ending at least one 15-minute period earlier as an assumed publication buffer.
-    while (interest[oiIndex+1]?.[0]<=closeTime-STUDY_STEP) oiIndex++;
-    const current=interest[oiIndex], previous=interest[oiIndex-16];
-    if (!previous || !current || closeTime-current[0]>2*STUDY_STEP || current[0]-previous[0]!==FORECAST_STEPS*STUDY_STEP) continue;
-    const window=future.slice(i-15,i+1), spotWindow=window.map(item=>spotByTime.get(item.t));
-    if (spotWindow.some(item=>!item)) continue;
-    const delta=items=>items.reduce((sum,item)=>sum+2*item.buy-item.q,0);
-    const futureFlow=delta(window), spotFlow=delta(spotWindow);
-    const priceDirection=Math.sign(bar.c-window[0].o);
-    const oiChange=100*(current[1]/previous[1]-1);
-    const agrees=oiChange>0 && priceDirection!==0 && Math.sign(futureFlow)===priceDirection && Math.sign(spotFlow)===priceDirection;
-    const structure=marketStructure(bar,future.slice(i-12,i));
-    const score=points[i].score;
-    const directions=[Math.abs(score)>=3 ? Math.sign(score) : 0,agrees ? priceDirection : 0,
-      agrees && structure.direction===priceDirection ? priceDirection : 0,Math.sign(bar.c-bar.o)];
-    const next=future[i+1], end=future[i+FORECAST_STEPS];
-    const outcome=next && end && end.t===bar.t+FORECAST_STEPS*STUDY_STEP ? Math.sign(end.c-next.o) : null;
-    entries.push({t:closeTime,oiChange,futureFlow,spotFlow,directions,outcome,structure});
-  }
-  return entries;
-}
-
-function studyScore(entries,sample="all") {
-  const evaluated=entries.filter(entry=>entry.outcome!==null &&
-    (sample!=="hour" || entry.t%(STUDY_STEP*FORECAST_STEPS)===0));
-  return {count:evaluated.length,rows:studyLabels.map((_,index)=>{
-    const predicted=evaluated.filter(entry=>entry.directions[index]!==0);
-    const paired=predicted.filter(entry=>entry.directions[0]!==0);
-    return {count:predicted.length,hits:predicted.filter(entry=>entry.directions[index]===entry.outcome).length,
-      paired:paired.length,pairedHits:paired.filter(entry=>entry.directions[index]===entry.outcome).length,
-      baselineHits:paired.filter(entry=>entry.directions[0]===entry.outcome).length};
-  }),evaluated};
 }
 
 function locatePrice(price,levels) {
@@ -853,65 +862,89 @@ function locatePrice(price,levels) {
     fromLow:100*(price-support)/price,fromHigh:100*(resistance-price)/price};
 }
 
-function pairedVerdict(row) {
-  if (!row.paired) return "暂无共同信号，无法比较";
-  const difference=row.pairedHits-row.baselineHits;
-  if (!difference) return "共同信号 "+row.paired+" 次，命中数持平";
-  return "共同信号 "+row.paired+" 次，较原版"+(difference>0 ? "多" : "少")+"命中 "+Math.abs(difference)+" 次";
+
+function dayDelta(bar) { return bar ? 2*bar.buy-bar.q : NaN; }
+
+function dailyVolume(bars) {
+  if(bars.length<21) return NaN;
+  const prior=bars.slice(-21,-1).reduce((sum,bar)=>sum+bar.q,0)/20;
+  return prior>0 ? last(bars).q/prior : NaN;
+}
+
+function modelDirection(bar,point) {
+  if (!point || !Number.isFinite(point.ema50)) return 0;
+  if (bar.c>point.ema20 && point.ema20>point.ema50) return 1;
+  if (bar.c<point.ema20 && point.ema20<point.ema50) return -1;
+  return 0;
+}
+
+function dailyResults(bars) {
+  const points=analyze(bars), step=intervalOf("1d");
+  return [1,2,3].map(days=>{
+    let samples=0, signals=0, hits=0, baseline=0;
+    for(let i=WARMUP-1;i+days<bars.length;i++){
+      const bar=bars[i], next=bars[i+1], end=bars[i+days];
+      if(end.t-bar.t!==days*step || !bars.slice(i,i+days+1).every(b=>b.closed)) continue;
+      samples++;
+      const direction=modelDirection(bar,points[i]);
+      if(!direction) continue;
+      signals++;
+      const outcome=Math.sign(end.c-next.o);
+      if(direction===outcome) hits++;
+      const priorDirection=Math.sign(bar.c-bar.o);
+      if(priorDirection!==0 && priorDirection===outcome) baseline++;
+    }
+    return {days,samples,signals,hits,baseline};
+  });
+}
+
+function interestChange(rows,now,hours) {
+  const window=hours*3600000, latest=rows.filter(item=>item[0]<=now-STUDY_STEP).at(-1);
+  if(!latest || now-latest[0]>3*STUDY_STEP) return NaN;
+  const old=rows.find(item=>item[0]===latest[0]-window);
+  return old ? 100*(latest[1]/old[1]-1) : NaN;
 }
 
 let researchKey="";
 function renderResearch() {
-  const future=state.future.series["15m"], spot=state.spot.series["15m"];
-  renderHourFlow(spot,future);
-  const key=[future.version,spot.version,state.future.series[period].version,study.updated,study.error,study.pending,navigator.onLine,studySample,Math.floor(Date.now()/60000)].join("/");
-  if (key!==researchKey) {
-    researchKey=key;
-    const entries=studySignals(closedTail(future.bars,STUDY_STEP),closedTail(spot.bars,STUDY_STEP),study.oi);
-    const result=studyScore(entries,studySample), latest=last(entries);
-    $("study-results").replaceChildren(...result.rows.map((row,i)=>{
-      const tr=document.createElement("tr");
-      for (const [column,value] of [studyLabels[i],result.count ? row.count+" / "+result.count : "—",
-        result.count ? pct(100*row.count/result.count,1) : "—",row.count ? pct(100*row.hits/row.count,1) : "—"].entries()) {
-        const cell=document.createElement(column ? "td" : "th");
-        if (!column) cell.scope="row";
-        cell.textContent=value;
-        tr.append(cell);
-      }
-      return tr;
-    }));
-    $("study-paired").replaceChildren(...[1,2].map(i=>{
-      const row=result.rows[i], tr=document.createElement("tr");
-      for (const [index,value] of [studyLabels[i],String(row.paired),row.paired ? String(row.pairedHits) : "—",
-        row.paired ? String(row.baselineHits) : "—"].entries()) {
-        const cell=document.createElement(index ? "td" : "th");
-        if (!index) cell.scope="row";
-        cell.textContent=value;
-        tr.append(cell);
-      }
-      return tr;
-    }));
-    const span=result.evaluated;
-    put("study-verdict","OI + 双 CVD："+pairedVerdict(result.rows[1])+"。收盘确认版："+pairedVerdict(result.rows[2])+"。");
-    put("study-status",(span.length ? "可比较时点 "+span.length+" 个 · "+date(span[0].t)+" 至 "+date(last(span).t) : "等待两市场 K 线与 OI 历史")+
-      (!navigator.onLine ? " · 离线" : study.pending ? " · 正在更新" : study.error ? " · OI 更新失败："+study.error : ""));
-    put("study-latest",latest ? "最近可计算时点 "+date(latest.t)+" · OI "+pct(latest.oiChange,3)+
-      " · 现货 CVD 变化 "+fmt(latest.spotFlow,0)+" · 永续 CVD 变化 "+fmt(latest.futureFlow,0)+" USDT"+
-      (Date.now()-latest.t>2*STUDY_STEP || !navigator.onLine ? " · 历史快照" : "") : "缺少同时间窗数据时跳过该时点。");
-    const closed=closedTail(state.future.series[period].bars,intervalOf(period));
-    const structure=closed.length>1 ? marketStructure(last(closed),closed.slice(-2,-1)) : null;
-    put("study-structure",structure ? "永续 4 小时 K 线 · 对比前一根 · "+date(last(closed).end+1)+" · "+structure.label+
-      " · 下沿 "+fmt(structure.support)+" / 上沿 "+fmt(structure.resistance)+" USDT" : "等待足够的永续 K 线以识别区间。");
-  }
+  const fs=state.future.series, spot=state.spot.series["15m"], now=Date.now();
+  renderHourFlow(spot,fs["15m"]);
+  const daily=view("future","1d"), weekly=view("future","1w"), hourly=view("future","1h");
+  const key=[fs["1d"].version,fs["1w"].version,fs["1h"].version,state.spot.series["1d"].version,study.updated,study.error,study.pending,navigator.onLine,Math.floor(now/60000)].join("/");
+  if(key===researchKey) return;
+  researchKey=key;
+  const lastDay=last(daily.bars), lastWeek=last(weekly.bars), lastHour=last(hourly.bars);
+  const week=weekly.latest && lastWeek ? lastWeek.c>weekly.latest.ema20 ? "收于周线 EMA20 上方" : lastWeek.c<weekly.latest.ema20 ? "收于周线 EMA20 下方" : "位于周线 EMA20" : "等待足够周线";
+  const direction=lastDay ? modelDirection(lastDay,daily.latest) : 0;
+  const day=daily.latest ? direction>0 ? "日线结构偏强" : direction<0 ? "日线结构偏弱" : "日线结构待确认" : "等待足够日线";
+  const structure=hourly.bars.length>12 ? marketStructure(lastHour,hourly.bars.slice(-13,-1)) : null;
+  const spotDay=last(view("spot","1d").bars);
+  const latestFunding=study.funding?.at(-1);
+  const wrap=(bar,periodName,status)=>bar ? status+" · "+date(bar.end+1)+(navigator.onLine&&now-bar.end<=intervalOf(periodName)*1.1 ? "" : " · 历史") : status;
+  const details={
+    weekly:wrap(lastWeek,"1w",week), daily:wrap(lastDay,"1d",day),
+    setup:structure ? wrap(lastHour,"1h",structure.label+" · "+fmt(structure.support)+" 至 "+fmt(structure.resistance)) : "等待足够小时线",
+    oi:pct(interestChange(study.oi,now,4),3)+" / "+pct(interestChange(study.oi,now,24),3),
+    dailyFlow:lastDay && spotDay?.t===lastDay.t ? "现货 "+fmt(dayDelta(spotDay),0)+" / 永续 "+fmt(dayDelta(lastDay),0) : "等待同日数据",
+    volume:Number.isFinite(dailyVolume(daily.bars)) ? fmt(dailyVolume(daily.bars),2)+"× · 前 20 个已收盘日均值" : "等待 21 根已收盘日线",
+    funding:latestFunding ? pct(latestFunding.rate*100,4)+" · "+date(latestFunding.time) : "暂无结算历史"
+  };
+  for(const [id,value] of Object.entries(details)) put("daily-framework-"+id,value);
+  put("daily-data-status",study.error ? "资金历史："+study.error : "周线看背景，日线看方向，1 小时只看价位确认。");
+  $("daily-test").replaceChildren(...dailyResults(daily.bars).map(result=>{
+    const row=document.createElement("tr");
+    for(const [i,value] of [result.days+" 天",String(result.samples),String(result.signals),
+      result.signals?pct(100*result.hits/result.signals,1):"—",
+      result.signals?pct(100*result.baseline/result.signals,1):"—"].entries()){
+      const cell=document.createElement(i===0?"th":"td");
+      if(i===0)cell.scope="row";
+      cell.textContent=value;row.append(cell);
+    }
+    return row;
+  }));
 }
 
-for (const button of $("study-groups").querySelectorAll("button")) {
-  button.addEventListener("click",()=>{
-    studySample=button.dataset.sample;
-    for (const option of $("study-groups").querySelectorAll("button")) option.setAttribute("aria-pressed",String(option===button));
-    schedulePaint();
-  });
-}
+makeFields("daily-framework",{weekly:"周线背景",daily:"日线方向",setup:"1 小时价位确认 · USDT",oi:"4 小时 / 24 小时 OI 变化",dailyFlow:"已收盘日线 CVD 变化 · USDT",volume:"永续日线成交额变化",funding:"最近一次已结算资金费率"});
 setInterval(tick,2000);
 tick();
 </script>
