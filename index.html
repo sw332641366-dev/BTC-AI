@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC-AI 智能分析</title>
+<style>
+*{box-sizing:border-box}
+body{background:#080f1e;color:#fff;font-family:Arial,sans-serif;margin:0;padding:16px}
+h1{color:#f0b90b;font-size:24px}
+.card{background:#142033;border:1px solid #25354b;border-radius:15px;padding:16px;margin:12px 0}
+.price{font-size:36px;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.green{color:#00d68f}
+.red{color:#ff5263}
+small{color:#94a3b8}
+button{background:#f0b90b;color:#111;border:0;border-radius:8px;padding:10px;margin:3px}
+canvas{width:100%;height:180px}
+</style>
+</head>
+<body>
+<h1>₿ BTC-AI 智能分析系统</h1>
+<small id="status">正在连接行情服务器...</small>
+<div class="card">
+<small>BTC / USDT 实时价格</small>
+<div class="price" id="price">--</div>
+<p id="change">--</p>
+<canvas id="chart" width="600" height="280"></canvas>
+<button onclick="selectTime('5m')">5分钟</button>
+<button onclick="selectTime('15m')">15分钟</button>
+<button onclick="selectTime('1h')">1小时</button>
+<button onclick="selectTime('4h')">4小时</button>
+</div>
+<div class="grid">
+<div class="card">24H最高价<h3 id="high">--</h3></div>
+<div class="card">24H最低价<h3 id="low">--</h3></div>
+<div class="card">24H成交额<h3 id="volume">--</h3></div>
+<div class="card">RSI指标<h3 id="rsi">--</h3></div>
+<div class="card">参考支撑位<h3 id="support">--</h3></div>
+<div class="card">参考压力位<h3 id="resistance">--</h3></div>
+</div>
+<div class="card">
+<h2>智能趋势分析</h2>
+<p id="period">分析周期：15m</p>
+<h2 id="trend">等待数据</h2>
+<p id="signal">--</p>
+<small>技术指标趋势判断，不代表真实涨跌概率。</small>
+</div>
+<div class="card">
+<h3>风险提示</h3>
+<p id="risk">等待分析</p>
+<small>本系统仅供行情研究，不保证预测准确，不自动交易。</small>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const api='https://data-api.binance.vision/api/v3';
+let interval='15m';
+let busy=false;
+const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:2});
+
+async function get(path){
+ const r=await fetch(api+path);
+ if(!r.ok)throw Error('API error');
+ return r.json();
+}
+
+function ema(a,n){
+ let v=a[0],k=2/(n+1);
+ for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);
+ return v;
+}
+
+function rsi(a){
+ let g=0,l=0;
+ for(let i=1;i<=14;i++){
+ let d=a[i]-a[i-1];
+ g+=Math.max(d,0)/14;
+ l+=Math.max(-d,0)/14;
+ }
+ for(let i=15;i<a.length;i++){
+ let d=a[i]-a[i-1];
+ g=(g*13+Math.max(d,0))/14;
+ l=(l*13+Math.max(-d,0))/14;
+ }
+ return l===0?(g===0?50:100):100-100/(1+g/l);
+}
+
+function draw(a){
+ const c=$('chart'),x=c.getContext('2d');
+ const w=c.width,h=c.height;
+ x.clearRect(0,0,w,h);
+ let min=Math.min(...a),max=Math.max(...a);
+ x.strokeStyle='#00d68f';
+ x.lineWidth=3;
+ x.beginPath();
+ a.forEach((v,i)=>{
+ let px=i*w/(a.length-1);
+ let py=h-15-(v-min)/(max-min||1)*(h-30);
+ if(i===0)x.moveTo(px,py);
+ else x.lineTo(px,py);
+ });
+ x.stroke();
+}
+
+async function update(){
+ if(busy)return;
+ busy=true;
+ const tf=interval;
+ try{
+ const [t,k]=await Promise.all([
+ get('/ticker/24hr?symbol=BTCUSDT'),
+ get('/klines?symbol=BTCUSDT&interval='+tf+'&limit=100')
+ ]);
+ if(tf!==interval)return;
+ const a=k.slice(0,-1).map(v=>Number(v[4]));
+ const p=Number(t.lastPrice);
+ const change=Number(t.priceChangePercent);
+ const r=rsi(a);
+ const fast=ema(a,12),slow=ema(a,26);
+ const recent=k.slice(-21,-1);
+ $('price').textContent='$'+fmt(p);
+ $('change').textContent='24H涨跌：'+change.toFixed(2)+'%';
+ $('change').className=change>=0?'green':'red';
+ $('high').textContent=fmt(t.highPrice);
+ $('low').textContent=fmt(t.lowPrice);
+ $('volume').textContent=(Number(t.quoteVolume)/1e8).toFixed(2)+'亿 USDT';
+ $('rsi').textContent=r.toFixed(1);
+ $('support').textContent=fmt(Math.min(...recent.map(v=>Number(v[3]))));
+ $('resistance').textContent=fmt(Math.max(...recent.map(v=>Number(v[2]))));
+ $('period').textContent='分析周期：'+tf;
+ let bull=fast>slow&&r>50&&r<70;
+ let bear=fast<slow&&r<50&&r>30;
+ $('trend').textContent=bull?'趋势偏多':bear?'趋势偏空':'震荡或信号不明确';
+ $('trend').className=bull?'green':bear?'red':'';
+ $('signal').textContent='EMA12：'+fmt(fast)+' / EMA26：'+fmt(slow);
+ $('risk').textContent=r>=70?'RSI超买，警惕回调':r<=30?'RSI超卖，警惕波动':'注意价格波动，控制风险';
+ draw(k.map(v=>Number(v[4])));
+ $('status').textContent='行情已更新 · '+new Date().toLocaleTimeString();
+ }catch(e){
+ $('status').textContent='行情连接失败，显示的数据可能已过期，稍后重试';
+ $('trend').textContent='数据异常，暂停分析';
+ }finally{busy=false}
+}
+function selectTime(t){
+ interval=t;
+ update();
+}
+update();
+setInterval(update,15000);
+</script>
+</body>
+</html>
