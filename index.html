@@ -2,151 +2,250 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTC-AI 智能分析</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC-AI PRO 3.0</title>
 <style>
 *{box-sizing:border-box}
-body{background:#080f1e;color:#fff;font-family:Arial,sans-serif;margin:0;padding:16px}
+body{background:#080f1e;color:white;font-family:Arial,sans-serif;margin:16px}
 h1{color:#f0b90b;font-size:24px}
-.card{background:#142033;border:1px solid #25354b;border-radius:15px;padding:16px;margin:12px 0}
-.price{font-size:36px;font-weight:bold}
+.card{background:#142033;border:1px solid #25354b;border-radius:16px;padding:16px;margin:12px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .card{margin:0}
+small{color:#94a3b8}
+h3{font-size:19px}
+.price{font-size:32px;font-weight:bold}
+button{background:#f0b90b;border:0;border-radius:8px;padding:10px;margin:3px;color:#111}
+canvas{width:100%;height:220px}
 .green{color:#00d68f}
 .red{color:#ff5263}
-small{color:#94a3b8}
-button{background:#f0b90b;color:#111;border:0;border-radius:8px;padding:10px;margin:3px}
-canvas{width:100%;height:180px}
 </style>
 </head>
 <body>
-<h1>₿ BTC-AI 智能分析系统</h1>
-<small id="status">正在连接行情服务器...</small>
+<h1>₿ BTC-AI PRO 3.0</h1>
+<small id="status">正在连接币安...</small>
 <div class="card">
-<small>BTC / USDT 实时价格</small>
-<div class="price" id="price">--</div>
+<small>BTC/USDT 现货</small>
+<div class="price" id="spot">--</div>
 <p id="change">--</p>
-<canvas id="chart" width="600" height="280"></canvas>
-<button onclick="selectTime('5m')">5分钟</button>
-<button onclick="selectTime('15m')">15分钟</button>
-<button onclick="selectTime('1h')">1小时</button>
-<button onclick="selectTime('4h')">4小时</button>
-</div>
-<div class="grid">
-<div class="card">24H最高价<h3 id="high">--</h3></div>
-<div class="card">24H最低价<h3 id="low">--</h3></div>
-<div class="card">24H成交额<h3 id="volume">--</h3></div>
-<div class="card">RSI指标<h3 id="rsi">--</h3></div>
-<div class="card">参考支撑位<h3 id="support">--</h3></div>
-<div class="card">参考压力位<h3 id="resistance">--</h3></div>
+<small>U本位永续合约</small>
+<div class="price" id="future">--</div>
+<p id="connection">等待数据</p>
 </div>
 <div class="card">
-<h2>智能趋势分析</h2>
-<p id="period">分析周期：15m</p>
-<h2 id="trend">等待数据</h2>
-<p id="signal">--</p>
-<small>技术指标趋势判断，不代表真实涨跌概率。</small>
+<h3>专业K线分析</h3>
+<canvas id="chart" width="720" height="400"></canvas>
+<div id="periods"></div>
+</div>
+<div class="grid" id="metrics"></div>
+<div class="card">
+<h3>多周期趋势评分</h3>
+<div id="signals">等待行情...</div>
+<small>规则评分不是上涨概率</small>
 </div>
 <div class="card">
-<h3>风险提示</h3>
-<p id="risk">等待分析</p>
-<small>本系统仅供行情研究，不保证预测准确，不自动交易。</small>
+<h3>历史方向验证</h3>
+<div id="backtest">等待计算...</div>
+<small>历史规则检验，不代表未来收益，未扣除交易成本。</small>
+</div>
+<div class="card">
+<h3>市场风险</h3>
+<p id="risk">等待分析...</p>
+<small>仅供研究，不自动下单。</small>
 </div>
 <script>
+const S='https://api.binance.com';
+const F='https://fapi.binance.com';
 const $=id=>document.getElementById(id);
-const api='https://data-api.binance.vision/api/v3';
-let interval='15m';
-let busy=false;
-const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:2});
-
-async function get(path){
- const r=await fetch(api+path);
- if(!r.ok)throw Error('API error');
- return r.json();
+const periods=['5m','15m','30m','1h','4h','1d'];
+let interval='5m',busy=false;
+let last={spot:0,future:0};
+const fmt=(v,d=2)=>Number.isFinite(+v)?Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'--';
+const labels={
+high:'24H最高价',low:'24H最低价',
+volume:'24H成交额 USDT',
+rsi:'RSI(14)',macd:'MACD柱',
+ema:'EMA20',funding:'资金费率',
+oi:'合约持仓量 BTC',ratio:'多空人数比',
+flow:'近20根K线主动买卖差',
+support:'参考支撑位',resistance:'参考压力位',
+upper:'布林带上轨',lower:'布林带下轨',
+mark:'合约标记价格'
+};
+for(const [id,name] of Object.entries(labels)){
+$('metrics').insertAdjacentHTML('beforeend',
+<div class="card"><small>${name}</small><h3 id="${id}">--</h3></div>);
 }
-
+for(const p of periods){
+let b=document.createElement('button');
+b.textContent=p;
+b.onclick=()=>{interval=p;refresh()};
+$('periods').append(b);
+}
+async function api(url){
+const r=await fetch(url,{cache:'no-store'});
+if(!r.ok)throw Error('HTTP '+r.status);
+return r.json();
+}
 function ema(a,n){
- let v=a[0],k=2/(n+1);
- for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);
- return v;
+let v=a[0],k=2/(n+1);
+return a.map(x=>v=x*k+v*(1-k));
 }
-
 function rsi(a){
- let g=0,l=0;
- for(let i=1;i<=14;i++){
- let d=a[i]-a[i-1];
- g+=Math.max(d,0)/14;
- l+=Math.max(-d,0)/14;
- }
- for(let i=15;i<a.length;i++){
- let d=a[i]-a[i-1];
- g=(g*13+Math.max(d,0))/14;
- l=(l*13+Math.max(-d,0))/14;
- }
- return l===0?(g===0?50:100):100-100/(1+g/l);
+let g=0,l=0;
+for(let i=1;i<=14;i++){
+let d=a[i]-a[i-1];
+g+=Math.max(d,0)/14;
+l+=Math.max(-d,0)/14;
 }
-
-function draw(a){
- const c=$('chart'),x=c.getContext('2d');
- const w=c.width,h=c.height;
- x.clearRect(0,0,w,h);
- let min=Math.min(...a),max=Math.max(...a);
- x.strokeStyle='#00d68f';
- x.lineWidth=3;
- x.beginPath();
- a.forEach((v,i)=>{
- let px=i*w/(a.length-1);
- let py=h-15-(v-min)/(max-min||1)*(h-30);
- if(i===0)x.moveTo(px,py);
- else x.lineTo(px,py);
- });
- x.stroke();
+for(let i=15;i<a.length;i++){
+let d=a[i]-a[i-1];
+g=(g*13+Math.max(d,0))/14;
+l=(l*13+Math.max(-d,0))/14;
 }
-
-async function update(){
- if(busy)return;
- busy=true;
- const tf=interval;
- try{
- const [t,k]=await Promise.all([
- get('/ticker/24hr?symbol=BTCUSDT'),
- get('/klines?symbol=BTCUSDT&interval='+tf+'&limit=100')
- ]);
- if(tf!==interval)return;
- const a=k.slice(0,-1).map(v=>Number(v[4]));
- const p=Number(t.lastPrice);
- const change=Number(t.priceChangePercent);
- const r=rsi(a);
- const fast=ema(a,12),slow=ema(a,26);
- const recent=k.slice(-21,-1);
- $('price').textContent='$'+fmt(p);
- $('change').textContent='24H涨跌：'+change.toFixed(2)+'%';
- $('change').className=change>=0?'green':'red';
- $('high').textContent=fmt(t.highPrice);
- $('low').textContent=fmt(t.lowPrice);
- $('volume').textContent=(Number(t.quoteVolume)/1e8).toFixed(2)+'亿 USDT';
- $('rsi').textContent=r.toFixed(1);
- $('support').textContent=fmt(Math.min(...recent.map(v=>Number(v[3]))));
- $('resistance').textContent=fmt(Math.max(...recent.map(v=>Number(v[2]))));
- $('period').textContent='分析周期：'+tf;
- let bull=fast>slow&&r>50&&r<70;
- let bear=fast<slow&&r<50&&r>30;
- $('trend').textContent=bull?'趋势偏多':bear?'趋势偏空':'震荡或信号不明确';
- $('trend').className=bull?'green':bear?'red':'';
- $('signal').textContent='EMA12：'+fmt(fast)+' / EMA26：'+fmt(slow);
- $('risk').textContent=r>=70?'RSI超买，警惕回调':r<=30?'RSI超卖，警惕波动':'注意价格波动，控制风险';
- draw(k.map(v=>Number(v[4])));
- $('status').textContent='行情已更新 · '+new Date().toLocaleTimeString();
- }catch(e){
- $('status').textContent='行情连接失败，显示的数据可能已过期，稍后重试';
- $('trend').textContent='数据异常，暂停分析';
- }finally{busy=false}
+return l===0?(g===0?50:100):100-100/(1+g/l);
 }
-function selectTime(t){
- interval=t;
- update();
+function analyze(k){
+let a=k.map(x=>+x[4]),p=a.at(-1);
+let e=ema(a,20).at(-1);
+let fast=ema(a,12),slow=ema(a,26);
+let m=fast.map((v,i)=>v-slow[i]);
+let hist=m.at(-1)-ema(m,9).at(-1);
+let r=rsi(a),z=a.slice(-20);
+let avg=z.reduce((s,v)=>s+v,0)/20;
+let sd=Math.sqrt(z.reduce((s,v)=>s+(v-avg)**2,0)/20);
+let flow=k.slice(-20).reduce((s,x)=>s+2*(+x[10])-(+x[7]),0);
+let score=(p>e?1:-1)+(hist>0?1:-1)+(r>55?1:r<45?-1:0)+(flow>0?1:-1);
+return {r,e,hist,flow,score,upper:avg+2*sd,lower:avg-2*sd,
+support:Math.min(...k.slice(-30).map(x=>+x[3])),
+resistance:Math.max(...k.slice(-30).map(x=>+x[2]))};
 }
-update();
-setInterval(update,15000);
+function draw(k){
+let c=$('chart'),ctx=c.getContext('2d');
+let w=c.width,h=c.height;
+k=k.slice(-60);
+let lo=Math.min(...k.map(x=>+x[3]));
+let hi=Math.max(...k.map(x=>+x[2]));
+let y=v=>15+(hi-v)/(hi-lo||1)*(h-30);
+ctx.clearRect(0,0,w,h);
+let step=w/k.length;
+k.forEach((v,i)=>{
+let o=+v[1],cl=+v[4],x=(i+.5)*step;
+ctx.strokeStyle=ctx.fillStyle=cl>=o?'#00d68f':'#ff5263';
+ctx.beginPath();ctx.moveTo(x,y(+v[2]));
+ctx.lineTo(x,y(+v[3]));ctx.stroke();
+ctx.fillRect(x-step*.3,Math.min(y(o),y(cl)),step*.6,Math.max(2,Math.abs(y(o)-y(cl))));
+});
+}
+function validate(k){
+let total=0,correct=0;
+for(let i=60;i<k.length-1;i++){
+let s=analyze(k.slice(0,i+1)).score;
+if(Math.abs(s)<3)continue;
+let d=+k[i+1][4]-+k[i][4];
+total++;
+if(s*d>0)correct++;
+}
+$('backtest').textContent=total?
+信号 ${total} 次，正确 ${correct} 次，方向准确率 ${(100*correct/total).toFixed(1)}%:
+'有效样本不足';
+}
+async function task(url,ids,fn){
+try{fn(await api(url))}
+catch(e){ids.forEach(id=>$(id).textContent='暂不可用')}
+}
+async function refresh(){
+if(busy)return;
+busy=true;
+let p=interval;
+try{
+let jobs=[
+task(S+'/api/v3/ticker/24hr?symbol=BTCUSDT',
+['high','low','volume','change'],d=>{
+$('high').textContent=fmt(d.highPrice);
+$('low').textContent=fmt(d.lowPrice);
+$('volume').textContent=fmt(d.quoteVolume,0);
+$('change').textContent='24H '+d.priceChangePercent+'%';
+$('change').className=+d.priceChangePercent>=0?'green':'red';
+}),
+task(F+'/fapi/v1/premiumIndex?symbol=BTCUSDT',
+['funding','mark'],d=>{
+$('funding').textContent=(d.lastFundingRate*100).toFixed(4)+'%';
+$('mark').textContent=fmt(d.markPrice);
+}),
+task(F+'/fapi/v1/openInterest?symbol=BTCUSDT',['oi'],d=>{
+$('oi').textContent=fmt(d.openInterest);
+}),
+task(F+'/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=1',['ratio'],d=>{
+$('ratio').textContent=fmt(d[0].longShortRatio);
+})
+];
+for(const t of periods){
+jobs.push((async()=>{
+try{
+let raw=await api(S+'/api/v3/klines?symbol=BTCUSDT&interval='+t+'&limit=300');
+let k=raw.filter(x=>+x[6]<Date.now());
+let a=analyze(k);
+let id='sig'+t;
+if(!$(id)){
+let div=document.createElement('p');
+div.id=id;$('signals').append(div);
+}
+$(id).textContent=t+'：'+(a.score>=3?'偏多':a.score<=-3?'偏空':'观望')+'（'+a.score+'分）';
+$(id).className=a.score>=3?'green':a.score<=-3?'red':'';
+if(t===p&&p===interval){
+draw(raw);
+for(const [id,v] of Object.entries({
+rsi:a.r,ema:a.e,macd:a.hist,flow:a.flow,
+support:a.support,resistance:a.resistance,
+upper:a.upper,lower:a.lower
+}))$(id).textContent=fmt(v);
+validate(k);
+$('risk').textContent=a.r>70?'RSI偏高，注意波动风险':a.r<30?'RSI偏低，注意下跌风险':'暂无RSI极端信号';
+}
+}catch(e){
+if($('sig'+t))$('sig'+t).textContent=t+'：数据不可用';
+if(t===p){
+['rsi','ema','macd','flow','support','resistance','upper','lower','backtest','risk'].forEach(id=>$(id).textContent='暂不可用');
+$('chart').getContext('2d').clearRect(0,0,720,400);
+}
+}
+})());
+}
+await Promise.allSettled(jobs);
+}finally{
+busy=false;
+$('status').textContent='查询时间 '+new Date().toLocaleTimeString();
+if(p!==interval)refresh();
+}
+}
+$('signals').textContent='';
+function live(id,url,parse){
+let ws=new WebSocket(url);
+ws.onmessage=e=>{
+try{
+let v=+parse(JSON.parse(e.data));
+if(!Number.isFinite(v)||v<=0)return;
+last[id]=Date.now();
+$(id).textContent='$'+fmt(v);
+}catch(e){}
+};
+ws.onerror=()=>ws.close();
+ws.onclose=()=>{
+last[id]=0;
+setTimeout(()=>live(id,url,parse),5000);
+};
+}
+live('spot','wss://stream.binance.com:9443/ws/btcusdt@trade',d=>d.p);
+live('future','wss://fstream.binance.com/market/ws/btcusdt@aggTrade',d=>d.p);
+setInterval(()=>{
+let s=Date.now()-last.spot<15000;
+let f=Date.now()-last.future<15000;
+$('connection').textContent='现货：'+(s?'实时':'未连接/延迟')+' | 合约：'+(f?'实时':'未连接/延迟');
+if(!s)$('spot').textContent='--';
+if(!f)$('future').textContent='--';
+},1000);
+refresh();
+setInterval(refresh,30000);
 </script>
 </body>
 </html>
