@@ -35,23 +35,29 @@
   <details><summary>波动范围口径</summary><p>用最近 14 根真实波幅的均值（ATR）。24 小时波动参考带为实时价 ± 1 个日 ATR，确认区间突破后的延伸参考为边界 ± 1 个 4 小时 ATR。分位用当前日 ATR 相对此前 30 个日 ATR 计算。</p></details>
 </section>
 <section class="panel" aria-labelledby="flow-four-title">
-  <div class="section-head"><h2 id="flow-four-title">最近 4 小时 · 多空账户与成交</h2><small id="flow-four-time">等待完整成交窗口…</small></div>
+  <div class="section-head"><h2 id="flow-four-title">核心实时数据 · CVD、OI 与主动成交</h2><small id="flow-four-time">等待完整成交窗口…</small></div>
   <p id="hour-funding" class="note">等待永续资金费率…</p>
   <p id="four-volume" class="note muted"></p>
-  <details><summary>多空账户比口径</summary><p id="four-accounts" class="note">等待数据…</p></details>
+  <p id="four-accounts" class="note">等待 4 小时多空账户比…</p>
+  <p id="core-oi" class="note">等待即时永续持仓量…</p>
   <table class="study"><thead><tr><th scope="col">市场</th><th scope="col">主动买入 · USDT</th><th scope="col">主动卖出 · USDT</th></tr></thead><tbody id="flow-four-table"></tbody></table>
   <p class="muted">账户比是币安 BTCUSDT 永续的 4 小时周期统计。成交金额使用两市场最近共同收盘的 16 根 15 分钟 K 线。主动成交额衡量买卖主动性，公开数据无法据此拆分多空账户各自的持仓金额，也无法区分开仓和平仓。</p>
-  <details><summary>多周期 CVD 与持仓量</summary>
+  <h3>多周期 CVD 与持仓量变化</h3>
     <table class="study"><thead><tr><th scope="col">窗口</th><th scope="col">现货 CVD</th><th scope="col">永续 CVD</th><th scope="col">OI</th><th scope="col">主动买入占比差</th></tr></thead><tbody id="feature-rows"></tbody></table>
     <p class="muted">CVD 单位 USDT。占比差为现货主动买入额占比减永续占比，以百分点显示。</p>
-  </details>
 </section>
 <section class="panel" aria-labelledby="chart-title">
-  <div class="section-head"><h2 id="chart-title">日线 K 线与成交量</h2><small id="chart-status" aria-live="polite">等待数据…</small></div>
+  <div class="section-head"><h2 id="chart-title">多周期 K 线与成交量</h2><small id="chart-status" aria-live="polite">等待数据…</small></div>
   <div class="toolbar">
     <div id="markets" class="group" role="group" aria-label="分析市场">
       <button type="button" data-market="spot" aria-pressed="false">现货</button>
       <button type="button" data-market="future" aria-pressed="true">永续</button>
+    </div>
+    <div id="chart-periods" class="group" role="group" aria-label="K 线周期">
+      <button type="button" data-period="1w" aria-pressed="false">周线</button>
+      <button type="button" data-period="1d" aria-pressed="true">日线</button>
+      <button type="button" data-period="4h" aria-pressed="false">4 小时</button>
+      <button type="button" data-period="1h" aria-pressed="false">1 小时</button>
     </div>
   </div>
   <canvas id="chart" tabindex="0" aria-label="最近 72 根 K 线和成交量。用左右方向键查看每根 K 线。" aria-describedby="inspect"></canvas>
@@ -66,6 +72,7 @@
     <div class="pain-side"><small class="down">下方 · 多头痛点</small><strong id="pain-long">—</strong><small id="pain-long-amount">估算金额 —</small><p id="pain-long-distance">距现价 —</p></div>
   </div>
   <p class="note"><a class="warn" href="https://www.coinmeta.com/zh/liquidationPain" target="_blank" rel="noopener">打开币界网清算痛点，搜索 BTC</a></p>
+  <p class="note"><a class="warn" href="https://www.coinglass.com/pro/futures/LiquidationMap" target="_blank" rel="noopener">打开 BTC 潜在清算地图 · CoinGlass</a></p>
   <p id="pain-info" class="muted" aria-live="polite">暂无已录入的清算数据。价位和金额需从来源录入。</p>
   <details><summary>录入清算价位与金额</summary>
     <form id="pain-form" class="pain-form">
@@ -106,7 +113,7 @@
 <script>
 "use strict";
 
-const PERIODS = {"15m":15,"1h":60,"1d":1440,"1w":10080};
+const PERIODS = {"15m":15,"1h":60,"4h":240,"1d":1440,"1w":10080};
 const MARKETS = {
   spot:{label:"现货", rest:["https://data-api.binance.vision","https://api.binance.com"], prefix:"/api/v3", ws:"wss://data-stream.binance.vision/stream?streams="},
   future:{label:"永续", rest:["https://fapi.binance.com"], prefix:"/fapi/v1", ws:"wss://fstream.binance.com/market/stream?streams="}
@@ -219,7 +226,7 @@ const state = Object.fromEntries(Object.keys(MARKETS).map(key => [key,{
   quote:null,mark:null,extras:{},socket:null,socketAt:0,retryAt:0,attempt:0,wsError:"",
   restError:"",cooldown:0,pending:false,lastPoll:0,lastExtra:0,preferred:0
 }]));
-const period="1d";
+let period="1d";
 let market="future", cursorTime=null, drawQueued=false, paintTimer=0, needsPaint=false;
 const intervalOf = period => PERIODS[period]*60000;
 const errorText = error => error instanceof Error ? error.message : String(error);
@@ -431,7 +438,7 @@ async function cycle(key,force=false) {
   const s=state[key], now=Date.now();
   if (s.pending || !navigator.onLine || now<s.cooldown) return;
   const selected=market===key ? period : null;
-  const periods=key==="future" ? [period,"1w","1h"] : [period];
+  const periods=[...new Set(key==="future" ? [period,"1d","1w","1h"] : [period,"1d"])];
   const due=periods.filter(p=>{
     const series=s.series[p];
     const continuous=closedTail(series.bars,intervalOf(p));
@@ -521,8 +528,8 @@ const metricFields={
   oi:"即时永续持仓量 · BTC",basis:"即时永续 − 现货 · USDT"
 };
 const indicatorFields={
-  ema20:"EMA20",ema50:"EMA50",ema200:"EMA200",rsi:"RSI14",histogram:"MACD 柱",flow:"最近收盘日线主动买卖差 · USDT",
-  support:"参考支撑",resistance:"参考压力"
+  ema20:"EMA20",ema50:"EMA50",ema200:"EMA200",rsi:"RSI14",histogram:"MACD 柱",flow:"最近收盘 K 线主动买卖差 · USDT",
+  support:"参考支撑",resistance:"参考压力",upper:"布林带上轨",lower:"布林带下轨"
 };
 
 function makeFields(container,labels) {
@@ -589,7 +596,7 @@ function draw() {
     context.globalAlpha=1;
   }
   context.fillStyle="#a6b7cb";
-  const tickOptions={month:"2-digit",day:"2-digit"};
+  const tickOptions=period==="1h"||period==="4h"?{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}:{month:"2-digit",day:"2-digit"};
   const axisTime=time=>new Date(time).toLocaleString("zh-CN",tickOptions);
   context.fillText(axisTime(bars[0].t),4,height-6);
   const label=axisTime(last(bars).t);
@@ -617,7 +624,7 @@ function render() {
   const hourly=offline || !displayWindow || now-displayWindow.end>STUDY_STEP+180000 ? null : displayWindow;
   for (const [key,entry] of Object.entries(state)) {
     const quote=entry.quote, active=fresh(quote,now) && !offline;
-    const day=last(view(key,period).bars);
+    const day=last(view(key,"1d").bars);
     const change=Number.isFinite(day?.c) ? 100*(day.c/day.o-1) : NaN;
     put(key+"-price",fmt(quote?.price));
     put(key+"-move","最近已收盘日线涨跌 "+pct(change));
@@ -655,6 +662,8 @@ function render() {
   put("four-accounts",accountCurrent ? "永续多空账户比 "+fmt(accounts.ratio,3)+
     " · 多头 "+pct(accounts.long*100,1)+" / 空头 "+pct(accounts.short*100,1)+" · 统计截至 "+date(accounts.time) :
     "永续 4 小时多空账户比暂不可用");
+  put("core-oi","永续当前持仓量 "+fmt(extraValue("oi"))+" BTC"+
+    (Number.isFinite(extraValue("oi")) ? " · "+clock(f.extras.oi.received) : " · 等待更新"));
   const metrics={high:fmt(q?.high),low:fmt(q?.low),volume:fmt(q?.total,0),mark:fmt(mark?.price),
     funding:mark ? pct(mark.rate*100,4) : "—",fundingTime:mark?.next ? date(mark.next) : "—",
     oi:fmt(extraValue("oi")),basis:fmt(basis)};
@@ -694,6 +703,16 @@ makeFields("metrics",metricFields);
 
 for (const button of document.querySelectorAll("[data-market]")) {
   button.addEventListener("click",()=>select(button.dataset.market));
+}
+for (const button of document.querySelectorAll("[data-period]")) {
+  button.addEventListener("click",()=>{
+    if(button.dataset.period===period)return;
+    period=button.dataset.period;
+    cursorTime=null;
+    for(const option of document.querySelectorAll("[data-period]"))option.setAttribute("aria-pressed",String(option===button));
+    for(const entry of Object.values(state))closeSocket(entry);
+    tick();
+  });
 }
 $("refresh").addEventListener("click",retryMarkets);
 $("pain-form").addEventListener("submit",event=>{
