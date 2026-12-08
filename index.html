@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>BTC 日线合约 · BTC-AI PRO</title>
+<title>BTC决策系统</title>
 <style>
 :root{color-scheme:dark;--bg:#0b111a;--panel:#121c29;--line:#2b3a4c;--text:#eef4fc;--muted:#a6b7cb;--accent:#ffcc72;--up:#69e5b0;--down:#ff8b9b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}main{width:min(1160px,100% - 28px);margin:auto;padding:30px 0}header,.toolbar,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:clamp(25px,5vw,40px);letter-spacing:-.04em}h1 span{color:var(--accent)}h2{font-size:19px}.muted,small,dt,footer{color:var(--muted)}.quotes,.lower,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px;min-width:0}.quote strong{display:block;font-size:clamp(26px,5vw,42px);line-height:1.25;margin:6px 0;font-variant-numeric:tabular-nums}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--accent)}button{border:1px solid var(--line);background:#182637;color:var(--text);padding:8px 12px;min-height:44px;border-radius:8px;cursor:pointer;font:inherit}button[aria-pressed=true]{background:var(--accent);color:#222016;border-color:var(--accent);font-weight:700}button:disabled{opacity:.6;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.group{display:flex;gap:6px;flex-wrap:wrap}.toolbar{margin:14px 0}.stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:12px 0 0}dl div{padding:9px 0;border-top:1px solid var(--line)}dd{margin:2px 0 0;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}canvas{width:100%;height:clamp(240px,40vw,400px);display:block;background:#0d1520;border-radius:8px}#inspect{min-height:23px;margin-top:7px;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}summary{cursor:pointer;margin:8px 0}details p,p.note{margin:7px 0}footer a{color:var(--accent)}@media(max-width:620px){.lower{grid-template-columns:1fr}.quotes{gap:7px}.quote{padding:10px}.quote strong{font-size:clamp(18px,5.1vw,27px)}.quote small{font-size:12px}.panel:not(.quote){padding:12px}}
@@ -15,7 +15,7 @@
 <body>
 <main>
 <header>
-  <div><h1>BTC 日线合约 <span>方向研究</span></h1><p class="muted">BTC/USDT · 币安公开行情</p></div>
+  <div><h1>BTC决策系统</h1><p class="muted">BTCUSDT 永续 · 币安公开行情</p></div>
   <button id="refresh" type="button">立即重试行情</button>
 </header>
 <noscript><p class="warn">此页面需要启用 JavaScript 才能加载行情。</p></noscript>
@@ -24,19 +24,27 @@
   <section class="panel quote" aria-label="永续行情"><small>BTCUSDT U 本位永续</small><strong id="future-price">—</strong><p id="future-move">最近已收盘日线涨跌 —</p><small id="future-status">正在连接…</small></section>
 </div>
 <section class="panel" aria-labelledby="decision-title">
-  <h2 id="decision-title">BTC 日线合约决策卡</h2>
+  <h2 id="decision-title">当前综合判断</h2>
+  <p id="decision-headline" class="warn note">等待可核验的同步行情</p>
+  <dl class="stats" id="trade-plan"></dl>
   <dl class="stats" id="decision-values"></dl>
   <p class="note" id="decision-conditions">等待可核验行情…</p>
   <p class="muted" id="decision-volatility"></p>
-  <table class="study"><thead><tr><th scope="col">预测期限</th><th scope="col">模型状态</th></tr></thead><tbody>
-    <tr><th scope="row">1 天</th><td>待样本外验证</td></tr><tr><th scope="row">2 天</th><td>待样本外验证</td></tr><tr><th scope="row">3 天</th><td>待样本外验证</td></tr>
-  </tbody></table>
+  <h3>未来 1／2／3 天 · 模型验收</h3>
+  <table class="study"><thead><tr><th scope="col">期限</th><th scope="col">测试样本</th><th scope="col">概率误差 / 基准</th><th scope="col">状态</th></tr></thead><tbody id="daily-trial"></tbody></table>
+  <details><summary>滚动测试口径</summary><p>使用 92 天币安现货和永续数据，按时间滚动训练、校准和测试，剔除跨界标签。以 ±0.5% 为涨跌门槛，概率误差为布里尔分数（越低越好），基准用训练段的类别频率。此轮使用价格、成交额和双 CVD，未纳入 OI 或清算序列。</p></details>
   <p id="decision-quality" class="muted note"></p>
   <details><summary>波动范围口径</summary><p>用最近 14 根真实波幅的均值（ATR）。24 小时波动参考带为实时价 ± 1 个日 ATR，确认区间突破后的延伸参考为边界 ± 1 个 4 小时 ATR。分位用当前日 ATR 相对此前 30 个日 ATR 计算。</p></details>
+</section>
+<section class="panel" aria-labelledby="conflict-title">
+  <h2 id="conflict-title">多空信号冲突分析</h2>
+  <dl class="stats" id="conflict-values"></dl>
+  <p id="conflict-explanation" class="note"></p>
 </section>
 <section class="panel" aria-labelledby="flow-four-title">
   <div class="section-head"><h2 id="flow-four-title">核心实时数据 · CVD、OI 与主动成交</h2><small id="flow-four-time">等待完整成交窗口…</small></div>
   <p id="hour-funding" class="note">等待永续资金费率…</p>
+  <p id="funding-context" class="muted note">等待已结算资金费率样本…</p>
   <p id="four-volume" class="note muted"></p>
   <p id="four-accounts" class="note">等待 4 小时多空账户比…</p>
   <p id="core-oi" class="note">等待即时永续持仓量…</p>
@@ -92,7 +100,8 @@
   <details><summary>方向与价位口径</summary><p>周线用收盘与 EMA20 判断背景。日线用收盘与 EMA20、EMA50 的排列判断结构，EMA200 单独展示。1 小时只显示已收盘后的站上、跌破或回到区间，参考边界来自此前 12 根。资金数据独立展示。</p></details>
 </section>
 <section class="panel" aria-labelledby="forecast-title">
-  <h2 id="forecast-title">BTC 永续 · 4 小时与 12 小时预测</h2>
+  <h2 id="forecast-title">短周期辅助记录</h2>
+  <details><summary>查看 4 小时与 12 小时模拟</summary>
   <p id="live-call-status" class="note muted">每小时 05 分后检查整点行情…</p>
   <table class="study"><thead><tr><th scope="col">到期</th><th scope="col">模拟方向</th><th scope="col">情景目标 · USDT</th><th scope="col">结果</th></tr></thead><tbody id="live-calls"></tbody></table>
   <p id="live-call-score" class="note muted"></p>
@@ -104,7 +113,8 @@
   <p id="forecast-window" class="note muted">等待实时永续价格和对齐的成交数据…</p>
   <dl class="stats" id="forecast-values"></dl>
   <p id="forecast-check" class="note"></p>
-  <p class="muted">参考价位来自最新已收盘 K 线的高低点。方向确认要求 1 小时收盘越过前 12 根的区间，现价仍在区间外、现货和永续 CVD 同向，且 OI 增加。当前指标可核对情景，无法单独算出可信百分比。</p>
+  <p class="muted">参考价位来自最新已收盘 K 线的高低点。方向确认要求 1 小时收盘越过前 12 根的区间，现价仍在区间外、现货和永续 CVD 同向，且 OI 增加。</p>
+  </details>
 </section>
 <section class="panel"><h2>市场风险监控</h2><p id="risk" class="muted note">等待行情…</p><dl class="stats" id="metrics"></dl></section>
 <section class="panel"><h2>连接与数据状态</h2><p id="system" class="note muted">正在启动…</p><p id="spot-detail"></p><p id="future-detail"></p><p id="history-detail"></p><p id="metrics-detail"></p></section>
@@ -867,7 +877,7 @@ async function loadStudy(force=false) {
     study.updated=Date.now();
     study.error="";
     try {
-      study.funding=await request("future","/fapi/v1/fundingRate",{symbol:SYMBOL,limit:100},data=>{
+      study.funding=await request("future","/fapi/v1/fundingRate",{symbol:SYMBOL,startTime:Date.now()-31*86400000,limit:1000},data=>{
         if(!Array.isArray(data)) return null;
         const rows=data.filter(row=>row.symbol===SYMBOL).map(row=>({time:numeric(row.fundingTime),rate:numeric(row.fundingRate)})).filter(row=>row.time>0&&Number.isFinite(row.rate));
         return rows.length ? rows.sort((a,b)=>a.time-b.time) : null;
@@ -1134,6 +1144,38 @@ function jointState(priceMove,oi,cash,perpetual) {
   return "价格与主动买卖方向未确认";
 }
 
+function oiAtCutoff(rows,end,hours) {
+  const map=new Map(rows), curr=map.get(end), prev=map.get(end-hours*HOUR);
+  return curr>0&&prev>0 ? 100*(curr/prev-1) : NaN;
+}
+
+function synchronizedDecision(spot,future,oi,now) {
+  const step=STUDY_STEP, values=new Map(oi), latest=Math.floor((now-step)/step)*step;
+  for(let end=latest;end>=latest-step;end-=step) {
+    const a=values.get(end), b=values.get(end-4*HOUR);
+    if (!(a>0&&b>0)) continue;
+    const window=hourFlow(spot.filter(bar=>bar.end<end),future.filter(bar=>bar.end<end),4);
+    if (window?.end===end) return {window,change:100*(a/b-1)};
+  }
+  return null;
+}
+
+function fundingSummary(rows,now) {
+  const valid=(rows||[]).filter(row=>row.time<=now);
+  const latest=last(valid), previous=valid.at(-2);
+  if(!latest)return "等待已结算资金费率样本…";
+  const window=hours=>valid.filter(row=>row.time>now-hours*HOUR);
+  const mean=hours=>{
+    const samples=window(hours);
+    return valid[0].time<=now-hours*HOUR&&samples.length ? samples.reduce((sum,row)=>sum+row.rate,0)/samples.length : NaN;
+  };
+  const history=window(720).filter(row=>row.time<latest.time);
+  const rank=valid[0].time<=now-720*HOUR&&history.length ? 100*history.filter(row=>row.rate<=latest.rate).length/history.length : NaN;
+  const change=previous ? 100*(latest.rate-previous.rate)/((latest.time-previous.time)/HOUR) : NaN;
+  return "已结算均值 24h "+pct(100*mean(24),4)+" / 72h "+pct(100*mean(72),4)+" · 30 天分位 "+pct(rank,0)+
+    " · 最近结算变化速度 "+fmt(change,5)+" 个百分点/小时 · 截至 "+date(latest.time);
+}
+
 const decisionFields={week:"周线背景",day:"日线结构",trend:"4 小时结构",flow:"价格／OI／双 CVD",entry:"1 小时确认",action:"当前观察状态"};
 let decisionKey="";
 function renderDecision() {
@@ -1143,14 +1185,23 @@ function renderDecision() {
     Math.floor(now/15000),Number.isFinite(price)].join("/");
   if(key===decisionKey)return;
   decisionKey=key;
-  const daily=view("future","1d"), weekly=view("future","1w"), hours=view("future","1h").bars;
+  const sync=navigator.onLine?synchronizedDecision(spot.bars,s["15m"].bars,study.oi,now):null;
+  const cutoff=sync?.window.end;
+  const atCutoff=p=>{
+    const saved=view("future",p);
+    if(!cutoff || !last(saved.bars) || last(saved.bars).end<cutoff) return saved;
+    const bars=saved.bars.filter(bar=>bar.end<cutoff);
+    return {bars,latest:last(analyze(bars))};
+  };
+  const daily=atCutoff("1d"), weekly=atCutoff("1w"), hours=atCutoff("1h").bars;
   const four=fourHourBars(s["15m"].bars), d=last(daily.bars),w=last(weekly.bars),h=last(hours);
-  const window=Number.isFinite(price)&&displayWindow&&now-displayWindow.end<=STUDY_STEP+180000?displayWindow:null;
-  const cash=window?.amounts[0].net, perpetual=window?.amounts[1].net, funding=window?interestChange(study.oi,window.end,4):NaN;
+  const window=sync?.window;
+  const cash=window?.amounts[0].net, perpetual=window?.amounts[1].net, funding=sync?.change;
+  const base=window ? last(s["15m"].bars.filter(bar=>bar.closed&&bar.end+1===cutoff))?.c : NaN;
   const structure=h&&now-h.end<HOUR+180000&&hours.length>12?marketStructure(h,hours.slice(-13,-1)):null;
   const model=d?modelDirection(d,daily.latest):0;
   const aligned=window&&structure&&model!==0&&structure.direction===model&&
-    (model>0?price>structure.resistance:price<structure.support)&&Math.sign(cash)===model&&Math.sign(perpetual)===model&&funding>0;
+    (model>0?base>structure.resistance:base<structure.support)&&Math.sign(cash)===model&&Math.sign(perpetual)===model&&funding>0;
   const entries={
     week:w&&weekly.latest? w.c>=weekly.latest.ema20?"周线收盘在 EMA20 上方":"周线收盘在 EMA20 下方":"等待周线",
     day:d?(model>0?"均线排列偏强":model<0?"均线排列偏弱":"均线方向未形成")+" · "+swingState(daily.bars):"等待日线",
@@ -1160,6 +1211,16 @@ function renderDecision() {
     action:aligned?(model>0?"上方情景条件已满足":"下方情景条件已满足"):"等待确认"
   };
   for(const [id,value] of Object.entries(entries))put("decision-values-"+id,value);
+  put("decision-headline",aligned ? (model>0?"偏多观察":"偏空观察")+" · 条件已确认" : sync ? "观望 · 暂无完整确认" : "观望 · 等待同步数据");
+  for(const side of [1,-1]){
+    const checks=[
+      [model===side,"日线方向一致"],[structure?.direction===side&&(side>0?base>structure.resistance:base<structure.support),"小时收盘突破"],
+      [Math.sign(cash)===side&&Math.sign(perpetual)===side,"双 CVD 同向"],[funding>0,"OI 增加"]
+    ];
+    put("trade-plan-"+(side>0?"long":"short"),sync?checks.map(([ok,label])=>(ok?"✓ ":"— ")+label).join(" · "):"等待同步数据");
+  }
+  put("trade-plan-entry",aligned?"进入方向观察 · 等待日线模型验收":"条件不足，继续观察");
+  put("trade-plan-invalid",structure?"上破后收回 "+fmt(structure.resistance)+" 下方；下破后收回 "+fmt(structure.support)+" 上方":"等待区间边界");
   put("decision-conditions",structure?"最新小时参考区间 "+fmt(structure.support)+" 至 "+fmt(structure.resistance)+
     " USDT。后续收盘重新回到区间内时，突破条件失效。":"回到图表查看小时确认数据。");
   const values=atrValues(daily.bars), dayAtr=last(values), fourAtr=last(atrValues(four)), preceding=values.slice(-31,-1);
@@ -1167,14 +1228,28 @@ function renderDecision() {
   const band=price>0&&dayAtr>0?fmt(Math.max(0,price-dayAtr))+"–"+fmt(price+dayAtr):"—";
   put("decision-volatility","24 小时波动参考 "+band+" · 日 ATR "+fmt(dayAtr)+" · 4 小时 ATR "+fmt(fourAtr)+
     " · 日 ATR 近 30 日分位 "+rank+(structure&&fourAtr>0?" · 下破 / 上破扩展 "+fmt(Math.max(0,structure.support-fourAtr))+" / "+fmt(structure.resistance+fourAtr):""));
-  put("decision-quality","在线 4 小时成交："+(window?"已对齐":"待补齐")+"；OI："+(Number.isFinite(funding)?"已对齐":"待补齐")+
-    "。清算价带通过币界网查看，网页仅能手动录入。");
+  put("decision-quality",sync ? "决策快照截至 "+date(cutoff)+" · 价格、双 CVD 和 OI 共用此截止时间。" :
+    "未找到及时且完整的共同数据窗口。"+(study.error?" OI 历史："+study.error:""));
+  put("funding-context",fundingSummary(study.funding,now));
+  const oi24=sync?oiAtCutoff(study.oi,cutoff,24):NaN;
+  const ratio=state.future.extras.ratio?.value;
+  const accountFresh=sync&&ratio?.time<=cutoff&&cutoff-ratio.time<=4*HOUR+STUDY_STEP;
+  const imbalance=item=>item?.total>0?pct(100*item.net/item.total,2):"—";
+  const conflicts={cash:window?fmt(cash,0)+" USDT · "+imbalance(window.amounts[0]):"—",
+    perpetual:window?fmt(perpetual,0)+" USDT · "+imbalance(window.amounts[1]):"—",
+    interest:pct(funding,3)+" / "+pct(oi24,3),
+    accounts:accountFresh?fmt(ratio.ratio,3)+" · 截至 "+date(ratio.time)+" · 拥挤参考":"待更新 · 独立时间口径",
+    structure:structure?structure.label+" · "+fmt(structure.support)+"–"+fmt(structure.resistance):"待同步小时线"};
+  for(const [id,value] of Object.entries(conflicts))put("conflict-values-"+id,value);
+  put("conflict-explanation",!sync?"数据未对齐，暂不合并方向。":entries.flow+
+    (funding>0&&oi24<0?"。4 小时增仓，但 24 小时仍减仓":"")+
+    (aligned?"。日线、小时突破和资金条件一致，保留方向观察。":"。等待小时收盘突破，并核对双 CVD 与 OI 是否同步。"));
   $("feature-rows").replaceChildren(...[1,4,12,24].map(n=>{
-    const f=hourFlow(spot.bars,s["15m"].bars,n), values=f?.amounts, alignedTime=window&&f?.end===window.end;
+    const f=window&&hourFlow(spot.bars.filter(bar=>bar.end<cutoff),s["15m"].bars.filter(bar=>bar.end<cutoff),n), values=f?.amounts, alignedTime=window&&f?.end===cutoff;
     const gap=alignedTime&&values.every(v=>v.total>0) ? fmt(100*(values[0].buy/values[0].total-values[1].buy/values[1].total),2)+" 个百分点" : "—";
     const row=document.createElement("tr");
     for(const [i,value] of [n+" 小时",fmt(alignedTime?values[0].net:NaN,0),fmt(alignedTime?values[1].net:NaN,0),
-      pct(alignedTime?interestChange(study.oi,f.end,n):NaN,3),gap].entries()){
+      pct(alignedTime?oiAtCutoff(study.oi,cutoff,n):NaN,3),gap].entries()){
       const cell=document.createElement(i?"td":"th");if(!i)cell.scope="row";cell.textContent=value;row.append(cell);
     }
     return row;
@@ -1211,6 +1286,15 @@ function renderResearch() {
 
 makeFields("daily-framework",{weekly:"周线背景",daily:"日线方向",setup:"1 小时价位确认 · USDT",oi:"4 小时 / 24 小时 OI 变化",dailyFlow:"已收盘日线 CVD 变化 · USDT",volume:"永续日线成交额变化",funding:"最近一次已结算资金费率"});
 makeFields("decision-values",decisionFields);
+makeFields("trade-plan",{long:"做多条件",short:"做空条件",entry:"当前操作",invalid:"失效条件 · USDT"});
+makeFields("conflict-values",{cash:"4 小时现货 CVD / 成交额",perpetual:"4 小时永续 CVD / 成交额",interest:"OI 变化 · 4h / 24h",accounts:"永续多空账户比",structure:"价格结构 · USDT"});
+for(const row of [{"days":1,"n":31,"folds":4,"brier":0.6565712651579696,"baseline":0.6737060144217425},{"days":2,"n":30,"folds":3,"brier":0.6479227281003304,"baseline":0.6142894510494187},{"days":3,"n":29,"folds":3,"brier":0.6921896701646442,"baseline":0.6940461929803622}]){
+  const tr=document.createElement("tr");
+  for(const [i,value] of [row.days+" 天",String(row.n),fmt(row.brier,3)+" / "+fmt(row.baseline,3),"待验收"].entries()){
+    const cell=document.createElement(i?"td":"th");if(!i)cell.scope="row";cell.textContent=value;tr.append(cell);
+  }
+  $("daily-trial").append(tr);
+}
 makeFields("forecast-values",forecastLabels);
 setInterval(tick,2000);
 tick();
