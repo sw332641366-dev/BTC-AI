@@ -70,7 +70,14 @@
   <details><summary>方向与价位口径</summary><p>周线用收盘与 EMA20 判断背景。日线用收盘与 EMA20、EMA50 的排列判断结构，EMA200 单独展示。1 小时只显示已收盘后的站上、跌破或回到区间，参考边界来自此前 12 根。资金数据独立展示。</p></details>
 </section>
 <section class="panel" aria-labelledby="forecast-title">
-  <h2 id="forecast-title">BTC 永续 · 未来 4 小时观察情景</h2>
+  <h2 id="forecast-title">BTC 永续 · 4 小时与 12 小时预测</h2>
+  <p id="live-call-status" class="note muted">每小时 05 分后检查整点行情…</p>
+  <table class="study"><thead><tr><th scope="col">到期</th><th scope="col">模拟方向</th><th scope="col">情景目标 · USDT</th><th scope="col">结果</th></tr></thead><tbody id="live-calls"></tbody></table>
+  <p id="live-call-score" class="note muted"></p>
+  <details><summary>价格参考与成绩口径</summary>
+    <p>每小时记录一次，使用整点已收盘价。目标价从基准价沿判断方向移动近期同长度价格振幅的一半。这是情景推演。12 小时使用最近 12 小时的成交和价格结构。</p>
+    <p>到期收盘相对基准涨跌超过 0.25% 才算方向命中。低信心照样入账，两个时长分别统计。网页只记录本浏览器打开期间的判断，聊天定时记录另计。</p>
+  </details>
   <p id="forecast-window" class="note muted">等待实时永续价格和对齐的成交数据…</p>
   <dl class="stats" id="forecast-values"></dl>
   <p id="forecast-check" class="note"></p>
@@ -602,6 +609,7 @@ function queueDraw() {
 function render() {
   renderResearch();
   renderMarketScenario();
+  renderForwardCalls();
   const now=Date.now(), s=state[market], f=state.future, selected=s.series[period], analysis=view(market,period);
   const offline=!navigator.onLine;
   renderPain(!offline && fresh(f.quote,now) ? f.quote.price : NaN);
@@ -927,6 +935,90 @@ function marketScenario(price,window,cash,perpetual,interest,hourly) {
   const lower=Math.min(window.low,structure?.support??window.low);
   return {upper,lower,label:confirmedUp?"向上条件已满足":confirmedDown?"向下条件已满足":
     "方向待确认",resistance:structure?.resistance,support:structure?.support};
+}
+
+const FORWARD_KEY="btc-ai-forward-v2", FORWARD_HOURS=[4,12];
+function forecastCall(spot,future,hourly,interest,anchor,hours) {
+  const f=future.filter(bar=>bar.closed&&bar.end<anchor).slice(-hours*4);
+  const cash=new Map(spot.filter(bar=>bar.closed).map(bar=>[bar.t,bar]));
+  const a=last(f);
+  if(f.length!==hours*4 || a.end+1!==anchor || f.some((bar,i)=>!cash.has(bar.t)||(i>0&&bar.t-f[i-1].t!==STUDY_STEP))) return null;
+  const flow=f.reduce((sum,bar)=>sum+dayDelta(bar),0), spotFlow=f.reduce((sum,bar)=>sum+dayDelta(cash.get(bar.t)),0);
+  const h=closedTail(hourly.filter(bar=>bar.end<anchor),HOUR).slice(-13);
+  const structure=h.length===13&&last(h).end+1===anchor ? marketStructure(last(h),h.slice(0,12)) : null;
+  const structureDirection=structure &&
+    ((structure.direction>0&&a.c>structure.resistance)||(structure.direction<0&&a.c<structure.support)) ? structure.direction : 0;
+  if(!structure) return null;
+  const score=2*structureDirection+Math.sign(flow)+Math.sign(spotFlow);
+  const direction=Math.sign(score)||Math.sign(a.c-f[0].o)||Math.sign(a.c-a.o)||1;
+  const oi=interestChange(interest,anchor,hours);
+  const strong=structureDirection===direction&&Math.sign(flow)===direction&&Math.sign(spotFlow)===direction&&oi>0;
+  const width=Math.max(...f.map(b=>b.h))-Math.min(...f.map(b=>b.l));
+  return {anchor,hours,expiry:anchor+hours*HOUR,price:a.c,direction,strong,
+    target:Math.max(0,a.c+direction*width/2),result:null};
+}
+
+function settleCall(call,bars) {
+  const close=bars.find(bar=>bar.closed&&bar.end+1===call.expiry);
+  if(!close) return null;
+  const move=close.c/call.price-1;
+  return {close:close.c,hit:call.direction*move>0.0025};
+}
+
+let forwardLast=0;
+function renderForwardCalls() {
+  const now=Date.now();
+  if(now-forwardLast<2500) return;
+  forwardLast=now;
+  const series=state.future.series, bars=series["15m"].bars;
+  const hour=Math.floor(now/HOUR)*HOUR;
+  let calls;
+  try {
+    calls=JSON.parse(localStorage.getItem(FORWARD_KEY)||"[]");
+    let changed=false;
+    for(const call of calls){
+      if(call.result||now<call.expiry) continue;
+      const result=settleCall(call,bars);
+      if(result){call.result=result;changed=true;}
+    }
+    if(navigator.onLine&&now-hour>=300000&&now-hour<STUDY_STEP){
+      for(const horizon of FORWARD_HOURS){
+        if(calls.some(call=>call.anchor===hour&&call.hours===horizon)) continue;
+        const call=forecastCall(state.spot.series["15m"].bars,bars,series["1h"].bars,study.oi,hour,horizon);
+        if(call){calls.push(call);changed=true;}
+      }
+    }
+    if(changed) localStorage.setItem(FORWARD_KEY,JSON.stringify(calls.slice(-3000)));
+  } catch {
+    put("live-call-status","浏览器无法保存成绩。");
+    return;
+  }
+  const latest=FORWARD_HOURS.map(horizon=>{
+    const stored=calls.filter(call=>call.hours===horizon).at(-1);
+    if(stored?.anchor===hour || !navigator.onLine) return stored;
+    const preview=forecastCall(state.spot.series["15m"].bars,bars,series["1h"].bars,study.oi,hour,horizon);
+    return preview ? {...preview,preview:true} : stored;
+  });
+  put("live-call-status",latest.some(Boolean) ? "基准 "+date(Math.max(...latest.filter(Boolean).map(call=>call.anchor)))+
+    " · 05–14 分记录整点判断" : "等待完整整点行情；每小时 05–14 分记录判断。");
+  $("live-calls").replaceChildren(...latest.map((call,i)=>{
+    const row=document.createElement("tr");
+    const values=[FORWARD_HOURS[i]+" 小时"+(call?" · "+date(call.expiry):""),
+      call?(call.direction===1?"模拟做多":"模拟做空")+(call.strong?"":" · 低信心"):"—",
+      call?fmt(call.target):"—",call?.preview ? "预览" : call?.result ? call.result.hit?"命中":"未命中" : call ? "待验收" : "—"];
+    for(const [j,value] of values.entries()){
+      const cell=document.createElement(j?"td":"th");
+      if(!j) cell.scope="row";
+      cell.textContent=value;
+      row.append(cell);
+    }
+    return row;
+  }));
+  put("live-call-score",FORWARD_HOURS.map(horizon=>{
+    const checked=calls.filter(call=>call.hours===horizon&&call.result);
+    const rate=items=>items.length?items.filter(call=>call.result.hit).length+"/"+items.length:"—";
+    return horizon+" 小时：总 "+rate(checked)+"，多 "+rate(checked.filter(c=>c.direction===1))+"，空 "+rate(checked.filter(c=>c.direction===-1));
+  }).join("；"));
 }
 
 function renderMarketScenario() {
