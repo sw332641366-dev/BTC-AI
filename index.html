@@ -69,6 +69,16 @@
   <p class="muted note" id="daily-data-status">等待周线、日线与 1 小时历史…</p>
   <details><summary>方向与价位口径</summary><p>周线用收盘与 EMA20 判断背景。日线用收盘与 EMA20、EMA50 的排列判断结构，EMA200 单独展示。1 小时只显示已收盘后的站上、跌破或回到区间，参考边界来自此前 12 根。资金数据独立展示。</p></details>
 </section>
+<section class="panel" aria-labelledby="forecast-title">
+  <h2 id="forecast-title">BTC 永续 · 未来 4 小时价格预期</h2>
+  <p id="forecast-window" class="note muted">等待最近 4 小时的已收盘行情…</p>
+  <dl class="stats" id="forecast-values"></dl>
+  <p id="forecast-check" class="note muted"></p>
+  <details><summary>概率和价格如何计算</summary>
+    <p>以最新 15 分钟收盘价为基准，预测其后完整 4 小时。参考高低点是历史最高、最低偏移的中位估计，随近期 4 小时的价格振幅调整。</p>
+    <p>收盘相对基准上涨超过 0.25% 为上涨，下跌超过 0.25% 为下跌，其余为小幅波动。按过去 4 小时涨跌分组，使用 2026 年 8–9 月的历史频率估算，并列显示 10 月留出样本结果。区间覆盖率指同一窗口内最高和最低都被罩住。</p>
+  </details>
+</section>
 <section class="panel" aria-labelledby="daily-test-title">
   <h2 id="daily-test-title">日线趋势规则 · 1 至 3 天历史对照</h2>
   <table class="study"><thead><tr><th scope="col">观察期限</th><th scope="col">样本</th><th scope="col">信号</th><th scope="col">命中率</th><th scope="col">前一日方向</th></tr></thead><tbody id="daily-test"></tbody></table>
@@ -906,13 +916,48 @@ function interestChange(rows,now,hours) {
 }
 
 let researchKey="";
+const RANGE_MODEL={"high":0.41714035854832826,"low":0.39978094194961983,"outerHigh":1.4946318450301943,"outerLow":1.2547047955071045,"training":5825,"tests":186,"covered":146,"highError":0.0032589076478762545,"lowError":0.003611627874904101,"groups":[{"count":1549,"median":0.0008825513298156284,"prob":[0.2575855390574564,0.3750806972240155,0.3673337637185281],"test":[0.2692307692307692,0.34615384615384615,0.38461538461538464],"testCount":52},{"count":2480,"median":0.0002946080906617299,"prob":[0.22661290322580646,0.5060483870967742,0.26733870967741935],"test":[0.24390243902439024,0.5365853658536586,0.21951219512195122],"testCount":82},{"count":1796,"median":-0.00022234694741768424,"prob":[0.33296213808463254,0.35356347438752783,0.3134743875278396],"test":[0.34615384615384615,0.38461538461538464,0.2692307692307692],"testCount":52}]};
+
+function forecastRange(bars) {
+  const recent=closedTail(bars,STUDY_STEP).slice(-16);
+  if (recent.length<16) return null;
+  const price=last(recent).c, start=last(recent).end+1;
+  const scale=Math.max(...recent.map(bar=>bar.h))-Math.min(...recent.map(bar=>bar.l));
+  if (!(price>0 && scale>0)) return null;
+  const move=price/recent[0].o-1;
+  const group=RANGE_MODEL.groups[move>0.0025 ? 2 : move<-0.0025 ? 0 : 1];
+  const floor=(offset)=>Math.max(0,price-scale*offset);
+  return {price,start,end:start+4*HOUR,high:price+scale*RANGE_MODEL.high,low:floor(RANGE_MODEL.low),
+    outerHigh:price+scale*RANGE_MODEL.outerHigh,outerLow:floor(RANGE_MODEL.outerLow),
+    close:price*(1+group.median),group};
+}
+
+const forecastLabels={high:"参考最高 · USDT",low:"参考最低 · USDT",close:"参考到期价 · USDT",outer:"较宽区间 · USDT",
+  up:"到期上涨概率",flat:"到期小幅波动概率",down:"到期下跌概率"};
+function renderForecast(bars,now,online) {
+  const forecast=forecastRange(bars);
+  const active=online && forecast && now>=forecast.start && now-forecast.start<STUDY_STEP+120000;
+  const values=active ? {high:fmt(forecast.high),low:fmt(forecast.low),close:fmt(forecast.close),
+    outer:fmt(forecast.outerLow)+" – "+fmt(forecast.outerHigh),up:pct(100*forecast.group.prob[2],1),
+    flat:pct(100*forecast.group.prob[1],1),down:pct(100*forecast.group.prob[0],1)} : {};
+  for(const id of Object.keys(forecastLabels)) put("forecast-values-"+id,values[id]||"—");
+  put("forecast-window",active ? date(forecast.start)+" 至 "+date(forecast.end)+" · 基准价 "+fmt(forecast.price) :
+    !online ? "设备离线，暂停估算。" : forecast ? "行情过期，暂停估算。" : "等待 16 根连续已收盘的永续 15 分钟 K 线…");
+  const coverage=pct(100*RANGE_MODEL.covered/RANGE_MODEL.tests,1);
+  const replay=active ? " 同类留出样本 "+forecast.group.testCount+" 个，实际涨 / 小幅波动 / 跌 "+
+    [2,1,0].map(i=>pct(100*forecast.group.test[i],1)).join(" / ")+"。" : "";
+  put("forecast-check","10 月留出检验：较宽区间覆盖 "+RANGE_MODEL.covered+" / "+RANGE_MODEL.tests+
+    "（"+coverage+"）。参考高 / 低平均误差为基准价的 "+pct(100*RANGE_MODEL.highError,2)+" / "+pct(100*RANGE_MODEL.lowError,2)+"。"+replay);
+}
+
 function renderResearch() {
   const fs=state.future.series, spot=state.spot.series["15m"], now=Date.now();
   renderHourFlow(spot,fs["15m"]);
   const daily=view("future","1d"), weekly=view("future","1w"), hourly=view("future","1h");
-  const key=[fs["1d"].version,fs["1w"].version,fs["1h"].version,state.spot.series["1d"].version,study.updated,study.error,study.pending,navigator.onLine,Math.floor(now/60000)].join("/");
+  const key=[fs["1d"].version,fs["1w"].version,fs["1h"].version,fs["15m"].version,state.spot.series["1d"].version,study.updated,study.error,study.pending,navigator.onLine,Math.floor(now/60000)].join("/");
   if(key===researchKey) return;
   researchKey=key;
+  renderForecast(fs["15m"].bars,now,navigator.onLine);
   const lastDay=last(daily.bars), lastWeek=last(weekly.bars), lastHour=last(hourly.bars);
   const week=weekly.latest && lastWeek ? lastWeek.c>weekly.latest.ema20 ? "收于周线 EMA20 上方" : lastWeek.c<weekly.latest.ema20 ? "收于周线 EMA20 下方" : "位于周线 EMA20" : "等待足够周线";
   const direction=lastDay ? modelDirection(lastDay,daily.latest) : 0;
@@ -945,6 +990,7 @@ function renderResearch() {
 }
 
 makeFields("daily-framework",{weekly:"周线背景",daily:"日线方向",setup:"1 小时价位确认 · USDT",oi:"4 小时 / 24 小时 OI 变化",dailyFlow:"已收盘日线 CVD 变化 · USDT",volume:"永续日线成交额变化",funding:"最近一次已结算资金费率"});
+makeFields("forecast-values",forecastLabels);
 setInterval(tick,2000);
 tick();
 </script>
