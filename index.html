@@ -27,6 +27,7 @@
   <h2 id="decision-title">当前综合判断</h2>
   <p id="decision-headline" class="warn note">等待可核验的同步行情</p>
   <dl class="stats" id="trade-plan"></dl>
+  <details><summary>模拟方案计算口径</summary><p>突破价来自此前 12 根已收盘小时线的高低点。观察区、止损参考、目标分别距突破价 0.25、0.5、1.75 个 4 小时 ATR。毛盈亏比按观察区内最不利价格估算，手续费、滑点和资金费率会改变实际结果。此规则有待独立回测验收。</p></details>
   <dl class="stats" id="decision-values"></dl>
   <p class="note" id="decision-conditions">等待可核验行情…</p>
   <p class="muted" id="decision-volatility"></p>
@@ -1176,6 +1177,16 @@ function fundingSummary(rows,now) {
     " · 最近结算变化速度 "+fmt(change,5)+" 个百分点/小时 · 截至 "+date(latest.time);
 }
 
+function scenarioPlan(side, structure, atr) {
+  if (!structure || !(atr > 0)) return null;
+  const trigger=side>0?structure.resistance:structure.support;
+  const limit=trigger+side*0.25*atr;
+  const stop=trigger-side*0.5*atr;
+  const target=trigger+side*1.75*atr;
+  if (![trigger,limit,stop,target].every(value=>Number.isFinite(value)&&value>0)) return null;
+  return {trigger,limit,stop,target,rr:Math.abs(target-limit)/Math.abs(limit-stop)};
+}
+
 const decisionFields={week:"周线背景",day:"日线结构",trend:"4 小时结构",flow:"价格／OI／双 CVD",entry:"1 小时确认",action:"当前观察状态"};
 let decisionKey="";
 function renderDecision() {
@@ -1194,14 +1205,30 @@ function renderDecision() {
     return {bars,latest:last(analyze(bars))};
   };
   const daily=atCutoff("1d"), weekly=atCutoff("1w"), hours=atCutoff("1h").bars;
-  const four=fourHourBars(s["15m"].bars), d=last(daily.bars),w=last(weekly.bars),h=last(hours);
+  const four=fourHourBars(s["15m"].bars.filter(bar=>!cutoff||bar.end<cutoff)), d=last(daily.bars),w=last(weekly.bars),h=last(hours);
   const window=sync?.window;
   const cash=window?.amounts[0].net, perpetual=window?.amounts[1].net, funding=sync?.change;
   const base=window ? last(s["15m"].bars.filter(bar=>bar.closed&&bar.end+1===cutoff))?.c : NaN;
   const structure=h&&now-h.end<HOUR+180000&&hours.length>12?marketStructure(h,hours.slice(-13,-1)):null;
   const model=d?modelDirection(d,daily.latest):0;
-  const aligned=window&&structure&&model!==0&&structure.direction===model&&
-    (model>0?base>structure.resistance:base<structure.support)&&Math.sign(cash)===model&&Math.sign(perpetual)===model&&funding>0;
+  const fourAtr=last(atrValues(four));
+  const fourTrend=swingState(four), term=last(four);
+  const fourFresh=cutoff&&term&&cutoff-(term.end+1)<4*HOUR;
+  const scenario=side=>{
+    const plan=scenarioPlan(side,structure,fourAtr);
+    const checks=[
+      [model===side,"日线方向一致"],
+      [fourFresh&&fourTrend===(side>0?"摆动高低点同步抬高":"摆动高低点同步降低"),"4 小时摆动结构同向"],
+      [structure?.direction===side,"1 小时收盘确认"],
+      [Math.sign(cash)===side&&Math.sign(perpetual)===side,"双 CVD 同向"],
+      [funding>0,"4 小时 OI 增加"],
+      [plan&&side*(base-plan.trigger)>=0&&side*(plan.limit-base)>=0&&
+        side*(price-plan.trigger)>=0&&side*(plan.limit-price)>=0,"快照与实时价均在观察区"]
+    ];
+    return {plan,missing:checks.filter(([ok])=>!ok).map(([,label])=>label)};
+  };
+  const long=scenario(1), short=scenario(-1);
+  const aligned=Boolean(sync&&(model>0?long:model<0?short:null)?.missing.length===0);
   const entries={
     week:w&&weekly.latest? w.c>=weekly.latest.ema20?"周线收盘在 EMA20 上方":"周线收盘在 EMA20 下方":"等待周线",
     day:d?(model>0?"均线排列偏强":model<0?"均线排列偏弱":"均线方向未形成")+" · "+swingState(daily.bars):"等待日线",
@@ -1212,18 +1239,19 @@ function renderDecision() {
   };
   for(const [id,value] of Object.entries(entries))put("decision-values-"+id,value);
   put("decision-headline",aligned ? (model>0?"偏多观察":"偏空观察")+" · 条件已确认" : sync ? "观望 · 暂无完整确认" : "观望 · 等待同步数据");
-  for(const side of [1,-1]){
-    const checks=[
-      [model===side,"日线方向一致"],[structure?.direction===side&&(side>0?base>structure.resistance:base<structure.support),"小时收盘突破"],
-      [Math.sign(cash)===side&&Math.sign(perpetual)===side,"双 CVD 同向"],[funding>0,"OI 增加"]
-    ];
-    put("trade-plan-"+(side>0?"long":"short"),sync?checks.map(([ok,label])=>(ok?"✓ ":"— ")+label).join(" · "):"等待同步数据");
+  for(const [id,item] of [["long",long],["short",short]]){
+    const p=item.plan;
+    put("trade-plan-"+id,!sync?"等待同步数据":!p?"等待完整小时结构和 4 小时 ATR":
+      "确认价 "+fmt(p.trigger)+" · 观察区 "+fmt(Math.min(p.trigger,p.limit))+"–"+fmt(Math.max(p.trigger,p.limit))+
+      " · 止损参考 "+fmt(p.stop)+" · 目标参考 "+fmt(p.target)+" USDT · 区间边缘毛盈亏比 "+fmt(p.rr,1)+":1。"+
+      (item.missing.length?" 待确认："+item.missing.join("、")+"。":" 研究条件全部满足。"));
   }
-  put("trade-plan-entry",aligned?"进入方向观察 · 等待日线模型验收":"条件不足，继续观察");
-  put("trade-plan-invalid",structure?"上破后收回 "+fmt(structure.resistance)+" 下方；下破后收回 "+fmt(structure.support)+" 上方":"等待区间边界");
+  put("trade-plan-entry",aligned?"模拟方向条件通过 · 观望，等待模型验收":
+    sync?"观望 · 等待对应方向确认或价格回到观察区":"观望 · 等待同步数据");
+  put("trade-plan-invalid",structure?"多头方案在小时收盘回到 "+fmt(structure.resistance)+" 下方时失效，空头方案在小时收盘回到 "+fmt(structure.support)+" 上方时失效。":"等待区间边界");
   put("decision-conditions",structure?"最新小时参考区间 "+fmt(structure.support)+" 至 "+fmt(structure.resistance)+
     " USDT。后续收盘重新回到区间内时，突破条件失效。":"回到图表查看小时确认数据。");
-  const values=atrValues(daily.bars), dayAtr=last(values), fourAtr=last(atrValues(four)), preceding=values.slice(-31,-1);
+  const values=atrValues(daily.bars), dayAtr=last(values), preceding=values.slice(-31,-1);
   const rank=preceding.length===30&&dayAtr>0?pct(100*preceding.filter(x=>x<=dayAtr).length/30,0):"—";
   const band=price>0&&dayAtr>0?fmt(Math.max(0,price-dayAtr))+"–"+fmt(price+dayAtr):"—";
   put("decision-volatility","24 小时波动参考 "+band+" · 日 ATR "+fmt(dayAtr)+" · 4 小时 ATR "+fmt(fourAtr)+
