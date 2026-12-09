@@ -23,6 +23,24 @@
   <section class="panel quote" aria-label="现货行情"><small>BTC/USDT 现货</small><strong id="spot-price">—</strong><p id="spot-move">最近已收盘日线涨跌 —</p><small id="spot-status">正在连接…</small></section>
   <section class="panel quote" aria-label="永续行情"><small>BTCUSDT U 本位永续</small><strong id="future-price">—</strong><p id="future-move">最近已收盘日线涨跌 —</p><small id="future-status">正在连接…</small></section>
 </div>
+<section class="panel" aria-labelledby="forecast-title">
+  <h2 id="forecast-title">每小时方向预测</h2>
+  <details open><summary>查看 4 小时与 12 小时模拟</summary>
+  <p id="live-call-status" class="note muted">每小时 05 分后检查整点行情…</p>
+  <table class="study"><thead><tr><th scope="col">到期</th><th scope="col">模拟方向</th><th scope="col">基准 / 情景目标 · USDT</th><th scope="col">结果</th></tr></thead><tbody id="live-calls"></tbody></table>
+  <p id="live-call-evidence" class="note"></p>
+  <p id="live-call-score" class="note muted"></p>
+  <details><summary>扣成本后的模拟表现</summary><p class="muted">同期限只纳入不重叠持仓。按记录后下一根 15 分钟开盘入场、到期收盘退出，假设往返手续费和滑点 0.10%，另按实际结算费率估算资金费。缺资金费覆盖则等待，旧记录没有生成时间，仅保留方向验收。逐笔等名义本金，不计杠杆。</p><p id="live-pnl"></p></details>
+  <details><summary>价格参考与成绩口径</summary>
+    <p>网页从每小时 05 分起，使用当时最新已收盘的 15 分钟价记录一次 4 小时判断。12 小时以整点收盘为基准。目标价从基准价沿判断方向移动近期同长度价格振幅的一半。这是情景推演。12 小时使用最近 12 小时的成交和价格结构。</p>
+    <p>到期收盘相对基准涨跌超过 0.25% 才算方向命中。低信心照样入账，两个时长分别统计。网页只记录本浏览器打开期间的判断，聊天定时记录另计。</p>
+  </details>
+  <p id="forecast-window" class="note muted">等待实时永续价格和对齐的成交数据…</p>
+  <dl class="stats" id="forecast-values"></dl>
+  <p id="forecast-check" class="note"></p>
+  <p class="muted">参考价位来自最新已收盘 K 线的高低点。方向确认要求 1 小时收盘越过前 12 根的区间，现价仍在区间外、现货和永续 CVD 同向，且 OI 增加。</p>
+  </details>
+</section>
 <section class="panel" aria-labelledby="decision-title">
   <h2 id="decision-title">当前综合判断</h2>
   <p id="decision-headline" class="warn note">等待可核验的同步行情</p>
@@ -100,24 +118,7 @@
   <p class="muted note" id="daily-data-status">等待周线、日线与 1 小时历史…</p>
   <details><summary>方向与价位口径</summary><p>周线用收盘与 EMA20 判断背景。日线用收盘与 EMA20、EMA50 的排列判断结构，EMA200 单独展示。1 小时只显示已收盘后的站上、跌破或回到区间，参考边界来自此前 12 根。资金数据独立展示。</p></details>
 </section>
-<section class="panel" aria-labelledby="forecast-title">
-  <h2 id="forecast-title">每小时方向预测</h2>
-  <details open><summary>查看 4 小时与 12 小时模拟</summary>
-  <p id="live-call-status" class="note muted">每小时 05 分后检查整点行情…</p>
-  <table class="study"><thead><tr><th scope="col">到期</th><th scope="col">模拟方向</th><th scope="col">基准 / 情景目标 · USDT</th><th scope="col">结果</th></tr></thead><tbody id="live-calls"></tbody></table>
-  <p id="live-call-evidence" class="note"></p>
-  <p id="live-call-score" class="note muted"></p>
-  <details><summary>扣成本后的模拟表现</summary><p class="muted">同期限只纳入不重叠持仓。按记录后下一根 15 分钟开盘入场、到期收盘退出，假设往返手续费和滑点 0.10%，另按实际结算费率估算资金费。缺资金费覆盖则等待，旧记录没有生成时间，仅保留方向验收。逐笔等名义本金，不计杠杆。</p><p id="live-pnl"></p></details>
-  <details><summary>价格参考与成绩口径</summary>
-    <p>网页从每小时 05 分起，使用当时最新已收盘的 15 分钟价记录一次 4 小时判断。12 小时以整点收盘为基准。目标价从基准价沿判断方向移动近期同长度价格振幅的一半。这是情景推演。12 小时使用最近 12 小时的成交和价格结构。</p>
-    <p>到期收盘相对基准涨跌超过 0.25% 才算方向命中。低信心照样入账，两个时长分别统计。网页只记录本浏览器打开期间的判断，聊天定时记录另计。</p>
-  </details>
-  <p id="forecast-window" class="note muted">等待实时永续价格和对齐的成交数据…</p>
-  <dl class="stats" id="forecast-values"></dl>
-  <p id="forecast-check" class="note"></p>
-  <p class="muted">参考价位来自最新已收盘 K 线的高低点。方向确认要求 1 小时收盘越过前 12 根的区间，现价仍在区间外、现货和永续 CVD 同向，且 OI 增加。</p>
-  </details>
-</section>
+
 <section class="panel"><h2>市场风险监控</h2><p id="risk" class="muted note">等待行情…</p><dl class="stats" id="metrics"></dl></section>
 <section class="panel"><h2>连接与数据状态</h2><p id="system" class="note muted">正在启动…</p><p id="spot-detail"></p><p id="future-detail"></p><p id="history-detail"></p><p id="metrics-detail"></p></section>
 <footer>时间按设备时区显示。币安日线按 UTC 划分，北京时间 08:00 收盘。<a href="https://developers.binance.com/en/docs/products/spot/rest-api">现货 API</a> · <a href="https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-streams/market">永续行情流</a></footer>
@@ -959,13 +960,27 @@ function marketScenario(price,window,cash,perpetual,interest,hourly) {
 }
 
 const FORWARD_KEY="btc-ai-forward-v2", FORWARD_HOURS=[4,12];
+function hourlyFromQuarters(bars, anchor) {
+  const byOpen=new Map(bars.filter(bar=>bar.closed&&bar.end<anchor).map(bar=>[bar.t,bar]));
+  const end=Math.floor(anchor/HOUR)*HOUR;
+  const hours=[];
+  for(let t=end-13*HOUR;t<end;t+=HOUR){
+    const group=[0,1,2,3].map(i=>byOpen.get(t+i*STUDY_STEP));
+    if(!group.every((bar,i)=>bar&&bar.end+1===t+(i+1)*STUDY_STEP)) return [];
+    hours.push({t,end:t+HOUR-1,closed:true,o:group[0].o,c:group[3].c,
+      h:Math.max(...group.map(bar=>bar.h)),l:Math.min(...group.map(bar=>bar.l))});
+  }
+  return hours;
+}
+
 function forecastCall(spot,future,hourly,interest,anchor,hours) {
   const f=future.filter(bar=>bar.closed&&bar.end<anchor).slice(-hours*4);
   const cash=new Map(spot.filter(bar=>bar.closed).map(bar=>[bar.t,bar]));
   const a=last(f);
   if(f.length!==hours*4 || a.end+1!==anchor || f.some((bar,i)=>!cash.has(bar.t)||(i>0&&bar.t-f[i-1].t!==STUDY_STEP))) return null;
   const flow=f.reduce((sum,bar)=>sum+dayDelta(bar),0), spotFlow=f.reduce((sum,bar)=>sum+dayDelta(cash.get(bar.t)),0);
-  const h=closedTail(hourly.filter(bar=>bar.end<anchor),HOUR).slice(-13);
+  const native=closedTail(hourly.filter(bar=>bar.end<anchor),HOUR).slice(-13);
+  const h=native.length===13&&anchor-(last(native).end+1)<HOUR?native:hourlyFromQuarters(future,anchor);
   const structure=h.length===13&&anchor-(last(h).end+1)<HOUR ? marketStructure(last(h),h.slice(0,12)) : null;
   const structureDirection=structure &&
     ((structure.direction>0&&a.c>structure.resistance)||(structure.direction<0&&a.c<structure.support)) ? structure.direction : 0;
@@ -1001,7 +1016,7 @@ function settleCall(call,bars) {
   return {close:close.c,hit:call.direction*move>0.0025,baseline,touch,net,entryAt:Number.isFinite(entryAt)?entryAt:null};
 }
 
-let forwardLast=0;
+let forwardLast=0, sessionCalls=[];
 function renderForwardCalls() {
   const now=Date.now();
   if(now-forwardLast<2500) return;
@@ -1009,9 +1024,14 @@ function renderForwardCalls() {
   const series=state.future.series, bars=series["15m"].bars;
   const hour=Math.floor(now/HOUR)*HOUR;
   const latestClosed=Math.floor(now/STUDY_STEP)*STUDY_STEP;
-  let calls;
+  let calls=sessionCalls, saved=true;
   try {
-    calls=JSON.parse(localStorage.getItem(FORWARD_KEY)||"[]");
+    const stored=JSON.parse(localStorage.getItem(FORWARD_KEY)||"[]");
+    if(!Array.isArray(stored)) throw Error("Invalid history");
+    const keys=new Set(stored.map(call=>call.anchor+"/"+call.hours));
+    calls=[...stored,...sessionCalls.filter(call=>!keys.has(call.anchor+"/"+call.hours))];
+  } catch { saved=false; }
+  {
     let changed=false;
     for(const call of calls){
       if(now<call.expiry) continue;
@@ -1034,10 +1054,11 @@ function renderForwardCalls() {
         }
       }
     }
-    if(changed) localStorage.setItem(FORWARD_KEY,JSON.stringify(calls.slice(-3000)));
-  } catch {
-    put("live-call-status","浏览器无法保存成绩。");
-    return;
+    sessionCalls=calls.slice(-3000);
+    if(changed&&saved){
+      try {localStorage.setItem(FORWARD_KEY,JSON.stringify(sessionCalls));}
+      catch {saved=false;}
+    }
   }
   const latest=FORWARD_HOURS.map(horizon=>{
     const stored=calls.filter(call=>call.hours===horizon).at(-1);
@@ -1045,12 +1066,17 @@ function renderForwardCalls() {
     const preview=forecastCall(state.spot.series["15m"].bars,bars,series["1h"].bars,study.oi,horizon===4?latestClosed:hour,horizon);
     return preview ? {...preview,preview:true} : stored;
   });
-  put("live-call-status",latest.some(Boolean) ? "基准 "+date(Math.max(...latest.filter(Boolean).map(call=>call.anchor)))+
-    " · 05 分起每小时记录一次" : "等待完整收盘行情。");
+  const active=latest[0];
+  const current=active&&Math.floor(active.anchor/HOUR)*HOUR===hour;
+  put("live-call-status",(current?"本小时 4 小时模拟 · 基准 "+date(active.anchor):
+    active?"本小时数据尚未齐备 · 下方仅显示 "+date(active.anchor)+" 的旧判断":
+    !navigator.onLine?"网络离线，等待币安行情":
+    "等待现货与永续的 15 分钟收盘成交和小时结构。")+
+    (saved?"":" · 浏览器存储不可用，本次仅在当前页面有效"));
   $("live-calls").replaceChildren(...latest.map((call,i)=>{
     const row=document.createElement("tr");
     const values=[FORWARD_HOURS[i]+" 小时"+(call?" · "+date(call.expiry):""),
-      call?(call.direction===1?"模拟做多":"模拟做空")+(call.strong?"":" · 低信心"):"—",
+      call?(call.direction===1?"模拟做多":"模拟做空")+(call.strong?"":" · 低信心")+(i===0&&!current?" · 历史":""):"—",
       call?fmt(call.price)+" / "+fmt(call.target):"—",call?.preview ? "预览" : call?.result ? call.result.hit?"命中":"未命中" : call ? "待验收" : "—"];
     for(const [j,value] of values.entries()){
       const cell=document.createElement(j?"td":"th");
