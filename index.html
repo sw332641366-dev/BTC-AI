@@ -30,6 +30,9 @@
   <table class="study"><thead><tr><th scope="col">到期</th><th scope="col">模拟方向</th><th scope="col">基准 / 情景目标 · USDT</th><th scope="col">结果</th></tr></thead><tbody id="live-calls"></tbody></table>
   <p id="live-call-evidence" class="note"></p>
   <p id="live-call-score" class="note muted"></p>
+  <h3>4 小时方向 · 同场对照</h3>
+  <p id="forward-comparison" class="note"></p>
+  <p class="muted">基准跟随预测前 4 小时涨跌，持平时固定看涨。三种方法使用同一批已结算记录。不重叠统计按时间选取，下一笔的基准须在上一笔到期之后或同一时刻。覆盖率从启用后首次检查起算，包含网页关闭期间的空档。</p>
   <details><summary>扣成本后的模拟表现</summary><p class="muted">同期限只纳入不重叠持仓。按记录后下一根 15 分钟开盘入场、到期收盘退出，假设往返手续费和滑点 0.10%，另按实际结算费率估算资金费。缺资金费覆盖则等待，旧记录没有生成时间，仅保留方向验收。逐笔等名义本金，不计杠杆。</p><p id="live-pnl"></p></details>
   <details><summary>价格参考与成绩口径</summary>
     <p>网页从每小时 05 分起，使用当时最新已收盘的 15 分钟价记录一次 4 小时判断。12 小时以整点收盘为基准。目标价从基准价沿判断方向移动近期同长度价格振幅的一半。这是情景推演。12 小时使用最近 12 小时的成交和价格结构。</p>
@@ -994,8 +997,14 @@ function forecastCall(spot,future,hourly,interest,anchor,hours) {
   const oi=hours===4?oiAtCutoff(interest,anchor,hours):interestChange(interest,anchor,hours);
   const strong=structureDirection===direction&&Math.sign(flow)===direction&&Math.sign(spotFlow)===direction&&oi>0;
   const width=Math.max(...f.map(b=>b.h))-Math.min(...f.map(b=>b.l));
-  return {anchor,hours,expiry:anchor+hours*HOUR,price:a.c,direction,strong,baseline:Math.sign(last(h).c-last(h).o),
-    inputs:{spotCvd:spotFlow,perpetualCvd:flow,oiChange:Number.isFinite(oi)?oi:null,
+  const quoteTotal=bars=>bars.reduce((sum,bar)=>sum+bar.q,0);
+  const cashTotal=quoteTotal(f.map(bar=>cash.get(bar.t))), perpetualTotal=quoteTotal(f);
+  const benchmark=hours===4&&previous?.c>0?(Math.sign(change)||1):null;
+  return {anchor,hours,expiry:anchor+hours*HOUR,price:a.c,direction,strong,benchmark,baseline:Math.sign(last(h).c-last(h).o),
+    inputs:{spotCvd:spotFlow,perpetualCvd:flow,
+      spotCvdPct:cashTotal>0?100*spotFlow/cashTotal:null,
+      perpetualCvdPct:perpetualTotal>0?100*flow/perpetualTotal:null,
+      changePct:previous?.c>0?100*change/previous.c:null,oiChange:Number.isFinite(oi)?oi:null,
       upper:structure.resistance,lower:structure.support,score,fallback,structureScore:2*structureDirection},
     target:Math.max(0,a.c+direction*width/2),result:null};
 }
@@ -1013,10 +1022,35 @@ function settleCall(call,bars) {
   const funding=study.funding||[];
   const covered=entry && entryAt<call.expiry && study.fundingFetchedAt>=call.expiry && funding[0]?.time<=entryAt;
   const net=covered ? call.direction*(close.c/entry.o-1-funding.filter(row=>row.time>entryAt&&row.time<=call.expiry).reduce((sum,row)=>sum+row.rate,0))-0.001 : null;
-  return {close:close.c,hit:call.direction*move>0.0025,baseline,touch,net,entryAt:Number.isFinite(entryAt)?entryAt:null};
+  return {close:close.c,hit:call.direction*move>0.0025,baseline,touch,net,
+    benchmarkHit:call.benchmark==null?null:call.benchmark*move>0.0025,
+    alwaysUpHit:move>0.0025,smallMove:Math.abs(move)<=0.0025,
+    high:full?Math.max(...future.map(bar=>bar.h)):null,low:full?Math.min(...future.map(bar=>bar.l)):null,entryAt:Number.isFinite(entryAt)?entryAt:null};
 }
 
-let forwardLast=0, sessionCalls=[];
+let forwardLast=0, sessionCalls=[], evaluationStart=null;
+const COVERAGE_KEY=FORWARD_KEY+"-coverage-start";
+
+function forwardComparison(calls,start,hour) {
+  if(start==null) return "等待首次 05 分后的行情检查。";
+  const sample=calls.filter(call=>call.hours===4&&call.createdAt>=start&&call.anchor<hour+HOUR);
+  const total=Math.max(0,Math.floor((hour-start)/HOUR)+1);
+  const coverage=new Set(sample.map(call=>Math.floor(call.anchor/HOUR))).size;
+  const comparable=sample.filter(call=>typeof call.result?.benchmarkHit==="boolean")
+    .sort((a,b)=>a.anchor-b.anchor);
+  const separate=[];
+  let end=-Infinity;
+  for(const call of comparable){
+    if(call.anchor<end) continue;
+    separate.push(call);
+    end=call.expiry;
+  }
+  const compare=items=>"规则 "+countTrue(items,"hit")+" / 跟随涨跌 "+countTrue(items,"benchmarkHit")+
+    " / 固定看涨 "+countTrue(items,"alwaysUpHit");
+  return "覆盖 "+coverage+"/"+total+" 小时 · 无记录或尚待数据 "+(total-coverage)+
+    " · 待结算 "+sample.filter(call=>!call.result).length+"。同场："+compare(comparable)+
+    "。不重叠："+compare(separate)+"。";
+}
 function renderForwardCalls() {
   const now=Date.now();
   if(now-forwardLast<2500) return;
@@ -1027,10 +1061,19 @@ function renderForwardCalls() {
   let calls=sessionCalls, saved=true;
   try {
     const stored=JSON.parse(localStorage.getItem(FORWARD_KEY)||"[]");
+    const started=localStorage.getItem(COVERAGE_KEY);
+    if(started&&Number.isFinite(Number(started))) evaluationStart=Number(started);
     if(!Array.isArray(stored)) throw Error("Invalid history");
     const keys=new Set(stored.map(call=>call.anchor+"/"+call.hours));
     calls=[...stored,...sessionCalls.filter(call=>!keys.has(call.anchor+"/"+call.hours))];
   } catch { saved=false; }
+  if(evaluationStart==null&&now-hour>=300000){
+    evaluationStart=hour;
+    if(saved){
+      try {localStorage.setItem(COVERAGE_KEY,String(evaluationStart));}
+      catch {saved=false;}
+    }
+  }
   {
     let changed=false;
     for(const call of calls){
@@ -1088,7 +1131,8 @@ function renderForwardCalls() {
   }));
   const evidence=latest[0]?.inputs;
   put("live-call-evidence",evidence?"4 小时依据 · 现货 CVD "+fmt(evidence.spotCvd,0)+
-    " / 永续 CVD "+fmt(evidence.perpetualCvd,0)+" USDT · 小时结构 "+(evidence.structureScore??"—")+
+    " / 永续 CVD "+fmt(evidence.perpetualCvd,0)+" USDT · 净额占比 "+pct(evidence.spotCvdPct,2)+
+    " / "+pct(evidence.perpetualCvdPct,2)+" · 小时结构 "+(evidence.structureScore??"—")+
     " 分 · 合计 "+evidence.score+" 分 · 同步 OI "+pct(evidence.oiChange,3)+
     (evidence.fallback?" · 平局依据："+evidence.fallback:""):"等待 4 小时判断依据。");
   put("live-call-score",FORWARD_HOURS.map(horizon=>{
@@ -1099,6 +1143,7 @@ function renderForwardCalls() {
     return horizon+" 小时：总 "+rate(checked)+"，多 "+rate(checked.filter(c=>c.direction===1))+"，空 "+rate(checked.filter(c=>c.direction===-1))+
       "；同场本规则 "+rate(comparable)+" / 基准 "+countTrue(comparable,"baseline")+"；目标触及 "+countTrue(touches,"touch");
   }).join("。"));
+  put("forward-comparison",forwardComparison(calls,evaluationStart,evaluationStart!=null&&now-hour<300000?hour-HOUR:hour));
   put("live-pnl",FORWARD_HOURS.map(horizon=>pnlSummary(calls,horizon)).join("。"));
 }
 
